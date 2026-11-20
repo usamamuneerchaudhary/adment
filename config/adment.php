@@ -62,7 +62,15 @@ return [
         'enabled' => true,
         'click_prefix' => 'ac',
         'impression_prefix' => 'ai',
+        'render_prefix' => 'ar',
+
+        // Middleware for the click redirect route.
         'middleware' => ['web'],
+
+        // Middleware for the impression beacon and lazy-render endpoints. Empty by
+        // default (no session, cookies or CSRF) so they work on fully cached pages.
+        // Abuse is handled by the analytics traffic filter below.
+        'public_middleware' => [],
 
         // Where to send visitors when an ad or its URL cannot be resolved.
         'fallback_redirect' => '/',
@@ -82,6 +90,19 @@ return [
         'store' => env('ADMENT_CACHE_STORE'),
         'key' => 'adment.ads',
         'ttl' => 3600,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Rendering
+    |--------------------------------------------------------------------------
+    | lazy: render every <x-adment::display> as an empty placeholder that is
+    | filled per visitor from the render endpoint. Use this when pages are
+    | served from a full-page cache / CDN so rotation and targeting keep
+    | working. Can be overridden per tag with lazy / :lazy="false".
+    */
+    'rendering' => [
+        'lazy' => env('ADMENT_LAZY', false),
     ],
 
     /*

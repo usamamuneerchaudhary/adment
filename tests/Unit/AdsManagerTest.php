@@ -140,7 +140,7 @@ it('skips adsense units when no client id is configured', function (): void {
 
     $html = $this->manager->display('sidebar');
 
-    expect($html)->not->toContain('adsbygoogle');
+    expect($html)->not->toContain('class="adsbygoogle"');
 });
 
 it('never leaks the raw destination URL into markup', function (): void {
@@ -189,5 +189,5 @@ it('includes impression beacon attributes for custom ads', function (): void {
     expect($html)
         ->toContain('data-adment-impression=')
         ->toContain('data-adment-key="'.$ad->key.'"')
-        ->toContain('__admentImpressionBeacon');
+        ->toContain('window.Adment');
 });

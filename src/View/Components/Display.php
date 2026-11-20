@@ -15,6 +15,7 @@ use Usamamuneerchaudhary\Adment\Contracts\ManagesAds;
  * <x-adment::display location="sidebar" />
  * <x-adment::display location="sidebar" :single="false" />
  * <x-adment::display ad-key="HOMEPAGEBNNR" />
+ * <x-adment::display location="sidebar" lazy />   (cache-friendly: filled per visitor by JS)
  */
 class Display extends Component
 {
@@ -24,9 +25,10 @@ class Display extends Component
         public ?string $location = null,
         public ?string $adKey = null,
         public bool $single = true,
+        public ?bool $lazy = null,
     ) {}
 
-    /** Render the resolved ad HTML into the display Blade view. */
+    /** Render the resolved ad HTML (or a lazy placeholder) into the display Blade view. */
     public function render(): Closure
     {
         return function (array $data): View {
@@ -34,9 +36,17 @@ class Display extends Component
             $attributes = $data['attributes'] ?? new ComponentAttributeBag([]);
 
             $extra = collect($attributes->getAttributes())
-                ->except(['location', 'ad-key', 'adKey', 'single'])
+                ->except(['location', 'ad-key', 'adKey', 'single', 'lazy'])
                 ->map(fn ($value): string => (string) $value)
                 ->all();
+
+            if ($this->isLazy()) {
+                return $this->view('adment::components.display', [
+                    'html' => null,
+                    'lazyUrl' => $this->lazyUrl(),
+                    'placeholderAttributes' => $extra,
+                ]);
+            }
 
             $html = $this->adKey !== null
                 ? ($this->ads->displayAds($this->adKey, $extra) ?? '')
@@ -44,7 +54,33 @@ class Display extends Component
 
             return $this->view('adment::components.display', [
                 'html' => new HtmlString($html),
+                'lazyUrl' => null,
+                'placeholderAttributes' => [],
             ]);
         };
+    }
+
+    /** Lazy when requested on the tag, or globally via adment.rendering.lazy. */
+    protected function isLazy(): bool
+    {
+        if ($this->location === null && $this->adKey === null) {
+            return false;
+        }
+
+        if (! config('adment.routes.enabled', true)) {
+            return false;
+        }
+
+        return $this->lazy ?? (bool) config('adment.rendering.lazy', false);
+    }
+
+    /** Build the relative render-endpoint URL for this placeholder. */
+    protected function lazyUrl(): string
+    {
+        $query = $this->adKey !== null
+            ? ['key' => $this->adKey]
+            : ['location' => $this->location, 'single' => $this->single ? 1 : 0];
+
+        return route('adment.render', $query, absolute: false);
     }
 }

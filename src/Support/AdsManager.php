@@ -140,6 +140,36 @@ class AdsManager implements ManagesAds
      */
     public function display(string $location, array $attributes = [], bool $single = true): string
     {
+        $ads = $this->resolveForLocation($location, $single);
+
+        return $ads->isEmpty() ? '' : $this->render($ads, $attributes);
+    }
+
+    /**
+     * Render the HTML fragment returned by the lazy-render endpoint.
+     *
+     * The fragment carries no wrapper attributes (those live on the placeholder)
+     * and no inline scripts, because scripts inserted via innerHTML never run;
+     * the lazy loader wires up beacons and AdSense pushes instead.
+     */
+    public function fragment(?string $location = null, ?string $key = null, bool $single = true): string
+    {
+        $ads = match (true) {
+            $key !== null && $key !== '' => $this->resolveByKey($key),
+            $location !== null && $location !== '' => $this->resolveForLocation($location, $single),
+            default => new Collection,
+        };
+
+        return $ads->isEmpty() ? '' : $this->render($ads, [], withScripts: false);
+    }
+
+    /**
+     * Pick the ads to show for a location after schedule, targeting and weighting.
+     *
+     * @return Collection<int, Ad>
+     */
+    protected function resolveForLocation(string $location, bool $single): Collection
+    {
         $this->load();
 
         $ads = $this->filterTargeted(
@@ -149,21 +179,27 @@ class AdsManager implements ManagesAds
                 ->values(),
         )->values();
 
-        if ($ads->isEmpty()) {
-            return '';
+        if ($ads->isEmpty() || ! $single) {
+            return $ads;
         }
 
-        if ($single) {
-            $selected = $this->weightedSelector->select($ads);
+        $selected = $this->weightedSelector->select($ads);
 
-            if (! $selected instanceof Ad) {
-                return '';
-            }
+        return $selected instanceof Ad ? new Collection([$selected]) : new Collection;
+    }
 
-            $ads = new Collection([$selected]);
-        }
+    /**
+     * Find a displayable, targeted ad by key.
+     *
+     * @return Collection<int, Ad>
+     */
+    protected function resolveByKey(string $key): Collection
+    {
+        $this->load();
 
-        return $this->render($ads, $attributes);
+        $ad = $this->filterTargeted($this->filterDisplayable($this->data))->firstWhere('key', $key);
+
+        return $ad instanceof Ad ? new Collection([$ad]) : new Collection;
     }
 
     /**
@@ -177,18 +213,15 @@ class AdsManager implements ManagesAds
             return null;
         }
 
-        $this->load();
+        $ads = $this->resolveByKey($key);
 
-        $ad = $this->filterTargeted($this->filterDisplayable($this->data))
-            ->firstWhere('key', $key);
-
-        if (! $ad instanceof Ad) {
+        if ($ads->isEmpty()) {
             return null;
         }
 
         $attributes['style'] ??= 'text-align: center;';
 
-        return $this->render(new Collection([$ad]), $attributes);
+        return $this->render($ads, $attributes);
     }
 
     /** Check whether a location has at least one displayable ad. */
@@ -231,13 +264,14 @@ class AdsManager implements ManagesAds
      * @param  Collection<int, Ad>  $ads
      * @param  array<string, mixed>  $attributes
      */
-    protected function render(Collection $ads, array $attributes = []): string
+    protected function render(Collection $ads, array $attributes = [], bool $withScripts = true): string
     {
         return $this->view
             ->make('adment::partials.ad-display', [
                 'ads' => $ads,
                 'attributes' => $attributes,
                 'adsenseClientId' => $this->settings->unitClientId(),
+                'withScripts' => $withScripts,
             ])
             ->render();
     }
