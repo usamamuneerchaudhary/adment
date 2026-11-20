@@ -36,16 +36,23 @@ class AdClickController
         return $this->trackAndRedirect($request, $ad);
     }
 
-    /** Record a click and redirect away to a safe destination URL. */
+    /**
+     * Record a click and redirect away to a safe destination URL.
+     *
+     * Clicks on ads that are no longer live (draft, not yet started, expired)
+     * still redirect, but are not counted.
+     */
     protected function trackAndRedirect(Request $request, Ad $ad): RedirectResponse
     {
         if (! $this->isSafeUrl($ad->url)) {
             return $this->fallback();
         }
 
-        $ad->recordClick();
+        if ($ad->isDisplayable()) {
+            $ad->recordClick();
 
-        AdClicked::dispatch($ad, $request->headers->get('referer'), $request->userAgent());
+            AdClicked::dispatch($ad, $request->headers->get('referer'), $request->userAgent());
+        }
 
         return redirect()->away($ad->url);
     }

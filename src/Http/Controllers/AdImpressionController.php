@@ -24,9 +24,13 @@ class AdImpressionController
             return response()->noContent(404);
         }
 
-        $ad->recordImpression();
+        // A stale cached page may still beacon for an ad that has since expired or
+        // been unpublished; acknowledge it but don't count it.
+        if ($ad->isDisplayable()) {
+            $ad->recordImpression();
 
-        AdImpressionRecorded::dispatch($ad, $request->headers->get('referer'), $request->userAgent());
+            AdImpressionRecorded::dispatch($ad, $request->headers->get('referer'), $request->userAgent());
+        }
 
         return response()->noContent();
     }
