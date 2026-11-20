@@ -6,6 +6,8 @@ use Filament\Facades\Filament;
 
 use function Pest\Livewire\livewire;
 
+use Usamamuneerchaudhary\Adment\Filament\Resources\AdResource\Pages\EditAd;
+use Usamamuneerchaudhary\Adment\Filament\Widgets\AdStatsOverviewWidget;
 use Usamamuneerchaudhary\Adment\Filament\Widgets\TopAdsByCtrWidget;
 use Usamamuneerchaudhary\Adment\Models\Ad;
 use Usamamuneerchaudhary\Adment\Models\AdDailyStat;
@@ -72,4 +74,70 @@ it('renders the top ads widget', function (): void {
         ->assertOk()
         ->assertSee('Widget ad')
         ->assertSee('2%');
+});
+
+it('shows a per-ad performance panel on the edit page', function (): void {
+    $ad = Ad::factory()->create(['impressions' => 1234, 'clicked' => 56]);
+    seedStat($ad, now()->subDays(3)->toDateString(), 400, 8);
+    seedStat($ad, now()->toDateString(), 600, 12);
+    seedStat($ad, now()->subDays(60)->toDateString(), 9999, 999); // outside the 30-day window
+
+    livewire(AdStatsOverviewWidget::class, ['record' => $ad])
+        ->assertOk()
+        ->assertSee('1,000')   // 30-day impressions
+        ->assertSee('20')      // 30-day clicks
+        ->assertSee('2%')      // 30-day CTR
+        ->assertSee('1,234 / 56');
+
+    livewire(EditAd::class, ['record' => $ad->getRouteKey()])->assertOk();
+});
+
+it('hides the per-ad panel for adsense units and when disabled', function (): void {
+    $adsense = Ad::factory()->adsense()->create();
+    $custom = Ad::factory()->create();
+
+    $page = new EditAd;
+
+    $widgetsFor = function (Ad $record) use ($page): array {
+        $page->record = $record;
+
+        return (fn (): array => $this->getHeaderWidgets())->call($page);
+    };
+
+    expect($widgetsFor($adsense))->toBe([])
+        ->and($widgetsFor($custom))->toBe([AdStatsOverviewWidget::class]);
+
+    config()->set('adment.analytics.show_on_edit_page', false);
+
+    expect($widgetsFor($custom))->toBe([]);
+});
+
+it('prunes daily stats older than the retention window', function (): void {
+    $ad = Ad::factory()->create(['impressions' => 50]);
+    seedStat($ad, now()->subDays(400)->toDateString(), 10, 1);
+    seedStat($ad, now()->subDays(366)->toDateString(), 10, 1);
+    seedStat($ad, now()->subDays(10)->toDateString(), 10, 1);
+
+    $this->artisan('adment:prune-stats', ['--days' => 365, '--pretend' => true])
+        ->expectsOutputToContain('2 daily stat rows')
+        ->assertSuccessful();
+
+    expect(AdDailyStat::query()->count())->toBe(3);
+
+    $this->artisan('adment:prune-stats', ['--days' => 365])->assertSuccessful();
+
+    expect(AdDailyStat::query()->count())->toBe(1)
+        ->and($ad->fresh()->impressions)->toBe(50); // lifetime counters untouched
+});
+
+it('uses the configured retention and refuses to run without one', function (): void {
+    $this->artisan('adment:prune-stats')->assertFailed();
+
+    config()->set('adment.analytics.retention_days', 30);
+    $ad = Ad::factory()->create();
+    seedStat($ad, now()->subDays(31)->toDateString(), 1, 0);
+
+    $this->artisan('adment:prune-stats')->assertSuccessful();
+
+    expect(AdDailyStat::query()->count())->toBe(0);
 });

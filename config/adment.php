@@ -181,5 +181,11 @@ return [
             'clicks' => 10,
             'impressions' => 60,
         ],
+
+        // Used by `php artisan adment:prune-stats` when --days is not passed.
+        'retention_days' => null,
+
+        // Show the per-ad performance panel on the Edit Ad page.
+        'show_on_edit_page' => true,
     ],
 ];

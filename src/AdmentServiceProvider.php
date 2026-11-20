@@ -8,6 +8,7 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Blade;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
+use Usamamuneerchaudhary\Adment\Console\PruneStatsCommand;
 use Usamamuneerchaudhary\Adment\Contracts\ManagesAds;
 use Usamamuneerchaudhary\Adment\Models\Ad;
 use Usamamuneerchaudhary\Adment\Settings\AdsSettings;
@@ -26,7 +27,8 @@ class AdmentServiceProvider extends PackageServiceProvider
             ->hasConfigFile()
             ->hasViews('adment')
             ->hasMigration('create_ads_table')
-            ->hasMigration('add_adment_analytics_and_targeting_columns');
+            ->hasMigration('add_adment_analytics_and_targeting_columns')
+            ->hasCommand(PruneStatsCommand::class);
     }
 
     /** Bind scoped ads settings and manager services into the container. */
