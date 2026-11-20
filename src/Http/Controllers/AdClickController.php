@@ -9,9 +9,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Usamamuneerchaudhary\Adment\Events\AdClicked;
 use Usamamuneerchaudhary\Adment\Models\Ad;
+use Usamamuneerchaudhary\Adment\Support\TrafficFilter;
 
 class AdClickController
 {
+    public function __construct(protected TrafficFilter $filter) {}
+
     /** Handle the obfuscated click route and redirect to the destination URL. */
     public function __invoke(Request $request, string $randomHash, string $adsKey): RedirectResponse
     {
@@ -39,8 +42,8 @@ class AdClickController
     /**
      * Record a click and redirect away to a safe destination URL.
      *
-     * Clicks on ads that are no longer live (draft, not yet started, expired)
-     * still redirect, but are not counted.
+     * Clicks on ads that are no longer live (draft, paused by schedule, expired)
+     * and clicks rejected by the traffic filter still redirect, but are not counted.
      */
     protected function trackAndRedirect(Request $request, Ad $ad): RedirectResponse
     {
@@ -48,7 +51,7 @@ class AdClickController
             return $this->fallback();
         }
 
-        if ($ad->isDisplayable()) {
+        if ($ad->isDisplayable() && $this->filter->shouldRecord($request, $ad, TrafficFilter::CLICK)) {
             $ad->recordClick();
 
             AdClicked::dispatch($ad, $request->headers->get('referer'), $request->userAgent());

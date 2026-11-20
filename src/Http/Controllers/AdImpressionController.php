@@ -8,9 +8,12 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Usamamuneerchaudhary\Adment\Events\AdImpressionRecorded;
 use Usamamuneerchaudhary\Adment\Models\Ad;
+use Usamamuneerchaudhary\Adment\Support\TrafficFilter;
 
 class AdImpressionController
 {
+    public function __construct(protected TrafficFilter $filter) {}
+
     /** Handle the obfuscated impression beacon and return an empty success response. */
     public function __invoke(Request $request, string $randomHash, string $adsKey): Response
     {
@@ -26,7 +29,7 @@ class AdImpressionController
 
         // A stale cached page may still beacon for an ad that has since expired or
         // been unpublished; acknowledge it but don't count it.
-        if ($ad->isDisplayable()) {
+        if ($ad->isDisplayable() && $this->filter->shouldRecord($request, $ad, TrafficFilter::IMPRESSION)) {
             $ad->recordImpression();
 
             AdImpressionRecorded::dispatch($ad, $request->headers->get('referer'), $request->userAgent());

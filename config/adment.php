@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Usamamuneerchaudhary\Adment\Models\Ad;
+use Usamamuneerchaudhary\Adment\Support\TrafficFilter;
 
 return [
     /*
@@ -130,5 +131,18 @@ return [
     */
     'analytics' => [
         'min_impressions_for_ctr_ranking' => 100,
+
+        // Skip clicks/impressions from crawlers, headless browsers and scripted
+        // HTTP clients (matched case-insensitively against the User-Agent).
+        // Requests with no User-Agent are always treated as bots when enabled.
+        'filter_bots' => true,
+        'bot_patterns' => TrafficFilter::DEFAULT_BOT_PATTERNS,
+
+        // Max events counted per visitor IP, per ad, per minute. Extra events are
+        // ignored (visitors are still redirected / get a 204). null = unlimited.
+        'rate_limits' => [
+            'clicks' => 10,
+            'impressions' => 60,
+        ],
     ],
 ];
