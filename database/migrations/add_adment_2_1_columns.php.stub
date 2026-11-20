@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Upgrade path from 2.0 → 2.1: AdSense unit formats and creative dimensions.
+ *
+ * Guarded so it is a no-op on fresh installs (create_ads_table already has these).
+ */
+return new class extends Migration
+{
+    public function up(): void
+    {
+        $adsTable = config('adment.table', 'ads');
+
+        $definitions = [
+            'adsense_format' => fn (Blueprint $table) => $table->string('adsense_format', 30)->default('responsive')->after('google_adsense_slot_id'),
+            'adsense_layout_key' => fn (Blueprint $table) => $table->string('adsense_layout_key')->nullable()->after('adsense_format'),
+            'width' => fn (Blueprint $table) => $table->unsignedSmallInteger('width')->nullable()->after('adsense_layout_key'),
+            'height' => fn (Blueprint $table) => $table->unsignedSmallInteger('height')->nullable()->after('width'),
+            'alt_text' => fn (Blueprint $table) => $table->string('alt_text')->nullable()->after('height'),
+        ];
+
+        foreach ($definitions as $column => $definition) {
+            if (! Schema::hasColumn($adsTable, $column)) {
+                Schema::table($adsTable, function (Blueprint $table) use ($definition): void {
+                    $definition($table);
+                });
+            }
+        }
+    }
+
+    public function down(): void
+    {
+        // Intentionally left empty: on fresh installs these columns belong to
+        // create_ads_table, so dropping them here would corrupt its schema.
+    }
+};

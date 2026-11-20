@@ -7,6 +7,7 @@ namespace Usamamuneerchaudhary\Adment\Database\Factories;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 use Usamamuneerchaudhary\Adment\Enums\AdMediaType;
+use Usamamuneerchaudhary\Adment\Enums\AdsenseFormat;
 use Usamamuneerchaudhary\Adment\Enums\AdStatus;
 use Usamamuneerchaudhary\Adment\Enums\AdType;
 use Usamamuneerchaudhary\Adment\Models\Ad;
@@ -37,6 +38,11 @@ class AdFactory extends Factory
             'status' => AdStatus::Published,
             'ads_type' => AdType::Custom,
             'google_adsense_slot_id' => null,
+            'adsense_format' => AdsenseFormat::Responsive,
+            'adsense_layout_key' => null,
+            'width' => null,
+            'height' => null,
+            'alt_text' => null,
             'target_countries' => null,
             'target_devices' => null,
         ];

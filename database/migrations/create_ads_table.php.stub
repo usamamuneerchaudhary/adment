@@ -29,6 +29,11 @@ return new class extends Migration
             $table->unsignedBigInteger('impressions')->default(0);
             $table->string('ads_type', 60)->default('custom_ad')->index();
             $table->string('google_adsense_slot_id')->nullable();
+            $table->string('adsense_format', 30)->default('responsive');
+            $table->string('adsense_layout_key')->nullable();
+            $table->unsignedSmallInteger('width')->nullable();
+            $table->unsignedSmallInteger('height')->nullable();
+            $table->string('alt_text')->nullable();
             $table->json('target_countries')->nullable();
             $table->json('target_devices')->nullable();
             $table->timestamps();

@@ -28,6 +28,7 @@ class AdmentServiceProvider extends PackageServiceProvider
             ->hasViews('adment')
             ->hasMigration('create_ads_table')
             ->hasMigration('add_adment_analytics_and_targeting_columns')
+            ->hasMigration('add_adment_2_1_columns')
             ->hasCommand(PruneStatsCommand::class);
     }
 

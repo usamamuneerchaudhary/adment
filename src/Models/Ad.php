@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Usamamuneerchaudhary\Adment\Database\Factories\AdFactory;
 use Usamamuneerchaudhary\Adment\Enums\AdMediaType;
+use Usamamuneerchaudhary\Adment\Enums\AdsenseFormat;
 use Usamamuneerchaudhary\Adment\Enums\AdStatus;
 use Usamamuneerchaudhary\Adment\Enums\AdType;
 use Usamamuneerchaudhary\Adment\Support\AdAnalyticsRecorder;
@@ -37,6 +38,11 @@ use Usamamuneerchaudhary\Adment\Support\AdAnalyticsRecorder;
  * @property int $impressions
  * @property AdType $ads_type
  * @property string|null $google_adsense_slot_id
+ * @property AdsenseFormat $adsense_format
+ * @property string|null $adsense_layout_key
+ * @property int|null $width
+ * @property int|null $height
+ * @property string|null $alt_text
  * @property array<int, string>|null $target_countries
  * @property array<int, string>|null $target_devices
  * @property-read string|null $image_url
@@ -67,6 +73,9 @@ class Ad extends Model
         'status' => AdStatus::class,
         'ads_type' => AdType::class,
         'media_type' => AdMediaType::class,
+        'adsense_format' => AdsenseFormat::class,
+        'width' => 'integer',
+        'height' => 'integer',
         'target_countries' => 'array',
         'target_devices' => 'array',
     ];

@@ -26,6 +26,7 @@ use UnitEnum;
 use Usamamuneerchaudhary\Adment\Contracts\ManagesAds;
 use Usamamuneerchaudhary\Adment\Enums\AdDevice;
 use Usamamuneerchaudhary\Adment\Enums\AdMediaType;
+use Usamamuneerchaudhary\Adment\Enums\AdsenseFormat;
 use Usamamuneerchaudhary\Adment\Enums\AdStatus;
 use Usamamuneerchaudhary\Adment\Enums\AdType;
 use Usamamuneerchaudhary\Adment\Filament\Resources\AdResource\Pages;
@@ -160,6 +161,49 @@ class AdResource extends Resource
                         ->helperText(__('The data-ad-slot value from your AdSense ad unit.'))
                         ->required(fn (Get $get): bool => self::isAdType($get('ads_type'), AdType::GoogleAdsense))
                         ->maxLength(255),
+
+                    Select::make('adsense_format')
+                        ->label(__('Unit format'))
+                        ->options(AdsenseFormat::class)
+                        ->default(AdsenseFormat::Responsive)
+                        ->required(fn (Get $get): bool => self::isAdType($get('ads_type'), AdType::GoogleAdsense))
+                        ->live()
+                        ->native(false),
+
+                    TextInput::make('adsense_layout_key')
+                        ->label(__('Layout key'))
+                        ->helperText(__('The data-ad-layout-key value from your in-feed unit, e.g. -fb+5w+4e-db+86.'))
+                        ->visible(fn (Get $get): bool => self::isAdsenseFormat($get('adsense_format'), AdsenseFormat::InFeed))
+                        ->required(fn (Get $get): bool => self::isAdsenseFormat($get('adsense_format'), AdsenseFormat::InFeed))
+                        ->regex('/^[A-Za-z0-9+\-]+$/')
+                        ->maxLength(255),
+                ]),
+
+            Section::make(__('Dimensions'))
+                ->description(__('Reserves space before the creative loads (prevents layout shift). Required for fixed-size AdSense units.'))
+                ->visible(fn (Get $get): bool => ! self::isAdType($get('ads_type'), AdType::GoogleAdsense)
+                    || self::isAdsenseFormat($get('adsense_format'), AdsenseFormat::Fixed))
+                ->columns(2)
+                ->schema([
+                    TextInput::make('width')
+                        ->label(__('Width (px)'))
+                        ->numeric()
+                        ->integer()
+                        ->minValue(1)
+                        ->maxValue(10000)
+                        ->requiredWith('height')
+                        ->required(fn (Get $get): bool => self::isAdType($get('ads_type'), AdType::GoogleAdsense)
+                            && self::isAdsenseFormat($get('adsense_format'), AdsenseFormat::Fixed)),
+
+                    TextInput::make('height')
+                        ->label(__('Height (px)'))
+                        ->numeric()
+                        ->integer()
+                        ->minValue(1)
+                        ->maxValue(10000)
+                        ->requiredWith('width')
+                        ->required(fn (Get $get): bool => self::isAdType($get('ads_type'), AdType::GoogleAdsense)
+                            && self::isAdsenseFormat($get('adsense_format'), AdsenseFormat::Fixed)),
                 ]),
 
             Section::make(__('Creative'))
@@ -176,6 +220,12 @@ class AdResource extends Resource
                         ->label(__('Open in new tab'))
                         ->default(true)
                         ->inline(false),
+
+                    TextInput::make('alt_text')
+                        ->label(__('Alt text'))
+                        ->helperText(__('Describes the creative for screen readers. Defaults to the ad name.'))
+                        ->maxLength(255)
+                        ->columnSpanFull(),
 
                     Select::make('media_type')
                         ->label(__('Media type'))
@@ -335,6 +385,12 @@ class AdResource extends Resource
     protected static function isAdType(mixed $value, AdType $type): bool
     {
         return $value === $type || $value === $type->value;
+    }
+
+    /** Determine whether a form adsense_format value matches the given format. */
+    protected static function isAdsenseFormat(mixed $value, AdsenseFormat $format): bool
+    {
+        return $value === $format || $value === $format->value;
     }
 
     /** Determine whether a form media_type value matches the given media type. */

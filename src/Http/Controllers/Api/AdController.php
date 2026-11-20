@@ -39,7 +39,13 @@ class AdController
                 'order' => $ad->order,
                 'open_in_new_tab' => $ad->open_in_new_tab,
                 'ads_type' => $ad->ads_type->value,
+                'media_type' => $ad->media_type->value,
+                'alt_text' => $ad->alt_text ?: $ad->name,
+                'width' => $ad->width,
+                'height' => $ad->height,
                 'google_adsense_slot_id' => $ad->google_adsense_slot_id,
+                'adsense_format' => $ad->adsense_format->value,
+                'adsense_layout_key' => $ad->adsense_layout_key,
             ]);
 
         return response()->json([
