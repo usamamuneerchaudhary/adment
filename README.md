@@ -21,9 +21,11 @@ A simple custom ad & Google AdSense manager for **Filament v5** on **Laravel 12/
 - **Geo & device targeting:** restrict custom ads to ISO country codes (via CDN headers) and/or desktop / tablet / mobile.
 - **Media types:** image, GIF, or video creatives for custom ads (desktop / tablet / mobile variants with fallbacks).
 - **Impression tracking & CTR:** client viewport beacon (`IntersectionObserver`) records impressions; lifetime counters + daily stats power CTR dashboards.
+- **Cache-friendly:** published ads are cached across requests, impression beacons need no CSRF/session, and an optional **lazy mode** fills placements per visitor so rotation and targeting keep working behind full-page caches and CDNs.
+- **Trustworthy numbers:** bot / headless / scripted-client filtering and per-IP rate limits before anything is counted.
 - **Click tracking:** obfuscated `/ac-{sha1}/{key}` route increments a counter (without touching `updated_at`) and 302s to the destination. The raw destination URL never appears in your markup.
-- **Analytics dashboard:** Filament page with impressions/clicks/CTR stats, a daily performance chart, and a top-ads-by-CTR table.
-- **Google AdSense:** Auto Ads snippet injection (with a strict, security-hardened snippet validator) or per-unit slot rendering via a global publisher client ID.
+- **Analytics dashboard:** Filament page with impressions/clicks/CTR stats, a daily performance chart, and a top-ads-by-CTR table — plus a per-ad performance panel on every ad's edit page.
+- **Google AdSense:** Auto Ads snippet injection (with a strict, security-hardened snippet validator) or per-unit slot rendering — responsive, in-article, in-feed, multiplex, or fixed-size units.
 - **`ads.txt` management** from the admin panel.
 - **Filament resource:** full CRUD with conditional fields per ad type, filters, impressions, CTR, schedule highlighting.
 - **Events:** `AdsLoading`, `AdClicked`, and `AdImpressionRecorded` for analytics/extension packages.
@@ -105,11 +107,38 @@ Ads::getAd('HOMEPAGEBNNR');              // ?Ad model
 
 Ads are loaded **once per request** and memoized; `Ads::load(force: true)` refreshes.
 
-For impression beacons to work on public pages, include a CSRF meta tag in your layout:
+### Caching
+
+Published, unexpired ads are cached across requests (`adment.cache`, default 1 hour), so rendering a page doesn't hit the ads table. Schedule windows and targeting are still evaluated on every request. The cache is flushed automatically whenever an ad is saved or deleted through Eloquent; after raw query-builder updates call:
+
+```php
+Ads::flushCache();
+```
+
+Set `ADMENT_CACHE=false` to disable, or `ADMENT_CACHE_STORE=redis` to pick a store.
+
+### Lazy rendering (full-page caches & CDNs)
+
+If your pages are served from a full-page cache (Cloudflare APO, Varnish, `spatie/laravel-responsecache`, static export…), a server-rendered ad is frozen into the cached HTML — every visitor sees the same creative and targeting is lost. Lazy mode renders an empty placeholder instead and fills it per visitor from a tiny endpoint (`GET /ar?location=…`, `Cache-Control: private, no-store`) as it scrolls near the viewport:
 
 ```blade
-<meta name="csrf-token" content="{{ csrf_token() }}">
+<x-adment::display location="sidebar" lazy class="my-4" />
 ```
+
+Or make every placement lazy and opt out per tag:
+
+```php
+// .env
+ADMENT_LAZY=true
+```
+
+```blade
+<x-adment::display location="hero" :lazy="false" />
+```
+
+The placeholder dispatches `adment:loaded` or `adment:empty` (bubbling) so you can collapse empty slots. After client-side navigation that the loader doesn't already listen for (it handles `livewire:navigated` and Turbo), call `window.Adment.scan()`.
+
+Impression beacons no longer need a CSRF token (since 2.1) — the endpoint runs without the `web` middleware group so it keeps working on cached pages.
 
 ## Weighted rotation & scheduling
 
@@ -155,15 +184,55 @@ Custom ads support:
 
 Upload accepted types are enforced in Filament based on the selected media type.
 
+Optional **alt text** (defaults to the ad name) and **width / height** are rendered on the creative — set the dimensions to reserve space and avoid layout shift. Video ads use the tablet and mobile uploads as `<source media>` variants. Tracked links always carry `rel="nofollow noopener sponsored"`, as Google requires for paid links.
+
 ## Impression tracking & CTR
 
 Custom creatives wrap in a beacon container. When ~50% of the ad is visible, a one-shot `POST` to `/ai-{sha1}/{key}` records an impression (lifetime `impressions` + today's `ad_daily_stats` row) and dispatches `AdImpressionRecorded`.
+
+The beacon route has no session, cookies or CSRF (`adment.routes.public_middleware`, empty by default). Daily stats are written race-safely (`insertOrIgnore` + atomic increment), so concurrent first-hits of the day can't collide on the unique index.
+
+### Traffic filtering
+
+Before a click or impression is counted, Adment drops:
+
+- **Bots** — crawlers, headless browsers and scripted HTTP clients matched against the User-Agent (`adment.analytics.bot_patterns`), plus requests with no User-Agent.
+- **Hammering** — more than `rate_limits.clicks` (10) / `rate_limits.impressions` (60) events per visitor IP, per ad, per minute.
+- **Ads that aren't live** — drafts, expired or not-yet-started ads (e.g. a beacon from a stale cached page).
+
+Filtered visitors are never blocked: clicks still redirect and beacons still get a `204`. They just aren't counted and no event is dispatched.
+
+```php
+'analytics' => [
+    'filter_bots' => true,
+    'rate_limits' => ['clicks' => 10, 'impressions' => 60], // null = unlimited
+],
+```
+
+Make sure your app's [trusted proxies](https://laravel.com/docs/requests#configuring-trusted-proxies) are configured so rate limits see the real visitor IP behind a CDN.
 
 CTR is `clicks / impressions × 100`. Open **Ad analytics** in the Marketing nav group for:
 
 - Period totals (impressions, clicks, CTR, active ads)
 - Daily impressions & clicks chart
-- Top ads by CTR (respects `analytics.min_impressions_for_ctr_ranking`)
+- Top ads by CTR **within the selected range** (respects `analytics.min_impressions_for_ctr_ranking`)
+
+Each custom ad's **edit page** also shows a performance panel: last-30-day impressions and clicks with sparklines, CTR, and lifetime totals (disable with `analytics.show_on_edit_page`).
+
+### Data retention
+
+Daily stats grow by one row per ad per day. Prune old rows (lifetime counters are kept):
+
+```bash
+php artisan adment:prune-stats --days=365
+php artisan adment:prune-stats --days=365 --pretend   # dry run
+```
+
+Or set `adment.analytics.retention_days` and schedule it:
+
+```php
+Schedule::command('adment:prune-stats')->daily();
+```
 
 ## AdSense
 
@@ -181,7 +250,17 @@ Configure in **Ads settings** in the panel (mode: Disabled / Auto Ads / Ad units
 ```
 
 - **Auto Ads:** paste the exact snippet from AdSense. It's validated hard: a single empty async `<script>` from `pagead2.googlesyndication.com` with a `ca-pub-{16 digits}` client — inline JS, `eval`, `document.write`, and data URLs are rejected.
-- **Ad units:** set your `ca-pub-…` client ID, then create ads of type *Google AdSense unit* with a slot ID. Units render as `<ins class="adsbygoogle">` and never expire. Impressions for AdSense units are not tracked by Adment (AdSense handles its own metrics).
+- **Ad units:** set your `ca-pub-…` client ID, then create ads of type *Google AdSense unit* with a slot ID and a **unit format**. Each unit renders as `<ins class="adsbygoogle">` followed by its own `push()`, so any number of units per page fill correctly. Units never expire. Impressions for AdSense units are not tracked by Adment (AdSense handles its own metrics).
+
+| Unit format | Renders as |
+|-------------|------------|
+| Display (responsive) | `data-ad-format="auto"` + full-width responsive |
+| In-article | `data-ad-layout="in-article"`, `data-ad-format="fluid"` |
+| In-feed | `data-ad-format="fluid"` + your **layout key** (required) |
+| Multiplex | `data-ad-format="autorelaxed"` |
+| Fixed size | `display:inline-block` at your **width × height** (required) |
+
+`<x-adment::adsense-foot />` is no longer needed (units push themselves) but is kept as a no-op so existing layouts don't break.
 
 ## Click tracking
 
@@ -196,7 +275,7 @@ GET /api/v1/ads
 GET /api/v1/ads?keys[]=HOMEPAGEBNNR&keys[]=SIDEBAR00001
 ```
 
-Returns published, in-window ads ordered by weight, with tracked `link` URLs; the raw destination is never exposed.
+Returns published, in-window ads ordered by weight, with tracked `link` URLs; the raw destination is never exposed. Each ad includes `media_type`, `alt_text`, `width`, `height`, `adsense_format` and `adsense_layout_key`.
 
 ## Extending
 
@@ -212,6 +291,7 @@ Blade component / Facade
         │
         ▼
 AdsManager (scoped service, per-request memoized)
+        │  AdCache: published + unexpired ads, cached across requests
         │  filterDisplayable(): published + schedule window
         │  filterTargeted(): country + device rules
         │  WeightedAdSelector (when single=true)
@@ -221,8 +301,11 @@ partials/ad-display.blade.php
    └── custom-ad.blade.php      (image / gif / video + tracked click URL)
         └── viewport beacon ── POST /ai-… ── AdImpressionController
 
-AdClickController ── hash check ── recordClick() ── AdClicked ── redirect()->away()
-AdAnalyticsRecorder ── ads.impressions/clicked + ad_daily_stats
+lazy placeholder ── GET /ar?… ── AdRenderController ── AdsManager::fragment()
+
+AdClickController ── hash check ── TrafficFilter ── recordClick() ── AdClicked ── redirect()->away()
+TrafficFilter ── bot UA patterns + per-IP/ad rate limits
+AdAnalyticsRecorder ── ads.impressions/clicked + ad_daily_stats (insertOrIgnore + atomic increment)
 AdsSettings ── key/value table + forever-cache ── ManageAdsSettings (Filament page)
 AdAnalyticsDashboard ── stats / chart / top CTR widgets
 ```
@@ -235,6 +318,26 @@ Design decisions:
 - **Viewport beacons over render-time increments** so CTR reflects ads users actually saw.
 - **CDN headers for geo** by default (zero new dependencies); swap in MaxMind or similar via `country_resolver`.
 - **Settings are dependency-free** (key/value table + cache); swap for `spatie/laravel-settings` if your app standardizes on it.
+
+## Upgrading from 2.0 to 2.1
+
+1. Update the package and republish migrations, then migrate. The new `add_adment_2_1_columns` migration only adds columns that are missing, and the 2.0 upgrade migration is now guarded too (it used to fail on fresh installs):
+
+   ```bash
+   composer update usamamuneerchaudhary/adment
+   php artisan vendor:publish --tag=adment-migrations
+   php artisan migrate
+   ```
+
+2. If you published the config, copy the new `cache`, `rendering`, `routes.render_prefix`, `routes.public_middleware` and `analytics.*` keys from the package config (defaults apply if you don't).
+3. If you published the views, re-publish or merge: `partials/adsense-slot`, `partials/ad-display`, `partials/custom-ad`, `components/display`, `components/adsense-foot`, and the new `partials/scripts`.
+4. You can drop the `<meta name="csrf-token">` requirement and `<x-adment::adsense-foot />` — both are harmless if left in.
+
+Behaviour changes to be aware of:
+
+- `Ads::getData()` and `Ads::getAd()` now only see **published, unexpired** ads (drafts were never displayable).
+- Clicks and impressions from bots, from rate-limited clients, and on ads that aren't live are **no longer counted**, so numbers may drop a little compared with 2.0. That's the point.
+- If you swapped the `ManagesAds` binding, lazy rendering falls back to your `display()` / `displayAds()`; `flushCache()` and `fragment()` live on `AdsManager`, not the contract.
 
 ## Testing
 
