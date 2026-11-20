@@ -84,6 +84,50 @@ it('renders fixed-size units and falls back to responsive without dimensions', f
     expect(renderSidebar())->toContain('data-ad-format="auto"');
 });
 
+it('uses alt text and dimensions on custom creatives', function (): void {
+    Ad::factory()->atLocation('sidebar')->create([
+        'name' => 'Internal name',
+        'alt_text' => 'Spring sale, 20% off',
+        'width' => 728,
+        'height' => 90,
+    ]);
+
+    expect(renderSidebar())
+        ->toContain('alt="Spring sale, 20% off"')
+        ->toContain('width="728" height="90"')
+        ->not->toContain('alt="Internal name"');
+});
+
+it('falls back to the ad name for alt text and omits partial dimensions', function (): void {
+    Ad::factory()->atLocation('sidebar')->create(['name' => 'Banner', 'width' => 728]);
+
+    expect(renderSidebar())
+        ->toContain('alt="Banner"')
+        ->not->toContain('width="728"');
+});
+
+it('marks every tracked link as sponsored, including same-tab links', function (): void {
+    Ad::factory()->atLocation('sidebar')->create(['open_in_new_tab' => false]);
+
+    expect(renderSidebar())
+        ->toContain('rel="nofollow noopener sponsored"')
+        ->not->toContain('target="_blank"');
+});
+
+it('serves mobile and tablet video variants', function (): void {
+    Ad::factory()->video()->atLocation('sidebar')->create([
+        'mobile_image' => 'ads/mobile.webm',
+        'tablet_image' => 'ads/tablet.mp4',
+    ]);
+
+    $html = renderSidebar();
+
+    expect($html)
+        ->toContain('ads/mobile.webm" type="video/webm" media="(max-width: 767px)"')
+        ->toContain('ads/tablet.mp4" type="video/mp4" media="(max-width: 1199px)"')
+        ->and(strpos($html, 'mobile.webm'))->toBeLessThan(strpos($html, 'tablet.mp4'));
+});
+
 describe('Filament form', function (): void {
     beforeEach(function (): void {
         Filament::setCurrentPanel(Filament::getPanel('admin'));
