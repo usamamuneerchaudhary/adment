@@ -81,7 +81,9 @@ abstract class TestCase extends Orchestra
     {
         $this->loadLaravelMigrations();
 
-        $migration = include __DIR__.'/../database/migrations/create_ads_table.php.stub';
-        $migration->up();
+        // Run every published stub in order, exactly as a fresh install would.
+        foreach (['create_ads_table', 'add_adment_analytics_and_targeting_columns'] as $stub) {
+            (include __DIR__."/../database/migrations/{$stub}.php.stub")->up();
+        }
     }
 }
