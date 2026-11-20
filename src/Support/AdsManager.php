@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Usamamuneerchaudhary\Adment\Support;
 
 use Illuminate\Contracts\View\Factory as ViewFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Usamamuneerchaudhary\Adment\Contracts\ManagesAds;
+use Usamamuneerchaudhary\Adment\Enums\AdType;
 use Usamamuneerchaudhary\Adment\Events\AdsLoading;
 use Usamamuneerchaudhary\Adment\Models\Ad;
 use Usamamuneerchaudhary\Adment\Settings\AdsSettings;
@@ -22,13 +24,17 @@ class AdsManager implements ManagesAds
     /** @var array<string, string> */
     protected array $locations;
 
+    protected AdCache $cache;
+
     /** Create a new ads manager with view rendering and settings access. */
     public function __construct(
         protected ViewFactory $view,
         protected AdsSettings $settings,
         protected AdTargeting $targeting = new AdTargeting,
         protected WeightedAdSelector $weightedSelector = new WeightedAdSelector,
+        ?AdCache $cache = null,
     ) {
+        $this->cache = $cache ?? app(AdCache::class);
         $this->data = new Collection;
         /** @var array<string, string> $locations */
         $locations = (array) config('adment.locations', ['not_set' => 'Not set']);
@@ -53,22 +59,54 @@ class AdsManager implements ManagesAds
         return $this->locations + ['not_set' => __('Not set')];
     }
 
-    /** Load ads from the database into the in-memory collection. */
+    /**
+     * Load candidate ads into the in-memory collection.
+     *
+     * Only published ads that have not expired are loaded (drafts and expired
+     * ads can never be displayed). The set is cached across requests via
+     * AdCache; schedule windows and targeting are still evaluated per request.
+     */
     public function load(bool $force = false): static
     {
         if ($this->loaded && ! $force) {
             return $this;
         }
 
-        /** @var class-string<Ad> $model */
-        $model = config('adment.models.ad', Ad::class);
-
-        $this->data = $model::query()->get();
+        $this->data = $this->cache->remember(fn (): Collection => $this->queryCandidates());
         $this->loaded = true;
 
         AdsLoading::dispatch($this->data);
 
         return $this;
+    }
+
+    /** Forget the cross-request ad cache and the in-memory set. */
+    public function flushCache(): static
+    {
+        $this->cache->flush();
+        $this->data = new Collection;
+        $this->loaded = false;
+
+        return $this;
+    }
+
+    /**
+     * Query published ads that are AdSense units or have not yet expired.
+     *
+     * @return Collection<int, Ad>
+     */
+    protected function queryCandidates(): Collection
+    {
+        /** @var class-string<Ad> $model */
+        $model = config('adment.models.ad', Ad::class);
+
+        return $model::query()
+            ->published()
+            ->where(function (Builder $query): void {
+                $query->where('ads_type', AdType::GoogleAdsense)
+                    ->orWhere('expired_at', '>=', now());
+            })
+            ->get();
     }
 
     /**
@@ -163,7 +201,7 @@ class AdsManager implements ManagesAds
         )->isNotEmpty();
     }
 
-    /** Find an ad by public key when it has a creative. */
+    /** Find a published, unexpired custom ad with a creative by its public key. */
     public function getAd(string $key): ?Ad
     {
         $this->load();

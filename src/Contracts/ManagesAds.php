@@ -39,7 +39,7 @@ interface ManagesAds
     /** Check whether a location has at least one displayable ad. */
     public function locationHasAds(string $location): bool;
 
-    /** Find an ad by public key when it has an image creative. */
+    /** Find a published, unexpired custom ad with a creative by its public key. */
     public function getAd(string $key): ?Ad;
 
     /**

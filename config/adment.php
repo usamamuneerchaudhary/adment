@@ -70,6 +70,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Cross-request ad cache
+    |--------------------------------------------------------------------------
+    | Published, unexpired ads are cached so rendering a page doesn't query the
+    | ads table. Schedule windows and targeting are still evaluated per request.
+    | The cache is flushed automatically when an ad is saved or deleted through
+    | Eloquent; call Ads::flushCache() after raw query-builder updates.
+    */
+    'cache' => [
+        'enabled' => env('ADMENT_CACHE', true),
+        'store' => env('ADMENT_CACHE_STORE'),
+        'key' => 'adment.ads',
+        'ttl' => 3600,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Public JSON API
     |--------------------------------------------------------------------------
     */
