@@ -1,5 +1,5 @@
-@if ($mode === \Usamamuneerchaudhary\Adment\Enums\AdsenseMode::Unit && $clientId)
-    <script>
-        (adsbygoogle = window.adsbygoogle || []).push({});
-    </script>
-@endif
+{{--
+    Since 2.1 every AdSense unit pushes itself right after its <ins> tag (and
+    lazy-loaded units are pushed by the Adment loader), so nothing is needed
+    here. The component is kept so existing layouts don't break.
+--}}

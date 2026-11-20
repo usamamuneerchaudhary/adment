@@ -40,14 +40,15 @@ it('injects the auto ads snippet in head when mode is auto', function (): void {
     expect($html)->toContain('ca-pub-1234567890123456');
 });
 
-it('injects the unit loader in head and push script in foot when mode is unit', function (): void {
+it('injects the unit loader in head when mode is unit; the foot is now a no-op', function (): void {
     app(AdsSettings::class)->updateAdsense(AdsenseMode::Unit, unitClientId: 'ca-pub-1234567890123456');
 
     $head = Blade::render('<x-adment::adsense-head />');
     $foot = Blade::render('<x-adment::adsense-foot />');
 
+    // Since 2.1 each unit pushes itself, so the foot must not push again.
     expect($head)->toContain('adsbygoogle.js?client=ca-pub-1234567890123456')
-        ->and($foot)->toContain('adsbygoogle = window.adsbygoogle || []');
+        ->and(trim($foot))->toBe('');
 });
 
 it('injects nothing when mode is none', function (): void {
