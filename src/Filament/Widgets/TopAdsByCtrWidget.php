@@ -7,8 +7,11 @@ namespace Usamamuneerchaudhary\Adment\Filament\Widgets;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Usamamuneerchaudhary\Adment\Models\Ad;
+use Usamamuneerchaudhary\Adment\Models\AdDailyStat;
 
 class TopAdsByCtrWidget extends TableWidget
 {
@@ -22,16 +25,10 @@ class TopAdsByCtrWidget extends TableWidget
 
     public function table(Table $table): Table
     {
-        $minImpressions = (int) config('adment.analytics.min_impressions_for_ctr_ranking', 100);
-        [$start, $end] = $this->dateBounds();
-
         return $table
             ->heading(__('Top ads by CTR'))
-            ->query(
-                Ad::query()
-                    ->where('impressions', '>=', $minImpressions)
-                    ->orderByRaw('CASE WHEN impressions = 0 THEN 0 ELSE (clicked * 100.0 / impressions) END DESC')
-            )
+            ->description(__('Ranked by click-through rate within the selected date range.'))
+            ->query(fn (): Builder => $this->rankedQuery())
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->label(__('Ad'))
@@ -43,26 +40,57 @@ class TopAdsByCtrWidget extends TableWidget
 
                 Tables\Columns\TextColumn::make('period_impressions')
                     ->label(__('Impressions'))
-                    ->state(function (Ad $record) use ($start, $end): int {
-                        return (int) $record->dailyStats()
-                            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
-                            ->sum('impressions');
-                    }),
+                    ->numeric(),
 
                 Tables\Columns\TextColumn::make('period_clicks')
                     ->label(__('Clicks'))
-                    ->state(function (Ad $record) use ($start, $end): int {
-                        return (int) $record->dailyStats()
-                            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
-                            ->sum('clicks');
-                    }),
+                    ->numeric(),
 
-                Tables\Columns\TextColumn::make('ctr')
+                Tables\Columns\TextColumn::make('period_ctr')
                     ->label(__('CTR'))
-                    ->state(fn (Ad $record): string => $record->ctr().'%'),
+                    ->state(fn (Ad $record): string => self::ctr(
+                        (int) $record->getAttribute('period_clicks'),
+                        (int) $record->getAttribute('period_impressions'),
+                    ).'%'),
             ])
             ->defaultPaginationPageOption(10)
             ->paginated([10]);
+    }
+
+    /**
+     * Ads joined with their summed stats for the selected range, ranked by period CTR.
+     *
+     * @return Builder<Ad>
+     */
+    public function rankedQuery(): Builder
+    {
+        $minImpressions = (int) config('adment.analytics.min_impressions_for_ctr_ranking', 100);
+        [$start, $end] = $this->dateBounds();
+
+        /** @var class-string<Ad> $model */
+        $model = config('adment.models.ad', Ad::class);
+        $adsTable = (new $model)->getTable();
+
+        $totals = AdDailyStat::query()
+            ->toBase()
+            ->select('ad_id')
+            ->selectRaw('SUM(impressions) as period_impressions')
+            ->selectRaw('SUM(clicks) as period_clicks')
+            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+            ->groupBy('ad_id')
+            ->havingRaw('SUM(impressions) >= ?', [max(1, $minImpressions)]);
+
+        return $model::query()
+            ->joinSub($totals, 'adment_period', 'adment_period.ad_id', '=', "{$adsTable}.id")
+            ->select("{$adsTable}.*", 'adment_period.period_impressions', 'adment_period.period_clicks')
+            ->orderByDesc(DB::raw('adment_period.period_clicks * 1.0 / adment_period.period_impressions'))
+            ->orderByDesc('adment_period.period_impressions');
+    }
+
+    /** Calculate click-through rate as a rounded percentage. */
+    protected static function ctr(int $clicks, int $impressions): float
+    {
+        return $impressions > 0 ? round(($clicks / $impressions) * 100, 2) : 0.0;
     }
 
     /** @return array{0: Carbon, 1: Carbon} */

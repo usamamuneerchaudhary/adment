@@ -38,7 +38,9 @@ class AdPerformanceStatsWidget extends StatsOverviewWidget
         $clicks = (int) ($stats->clicks ?? 0);
         $ctr = $impressions > 0 ? round(($clicks / $impressions) * 100, 2) : 0.0;
 
-        $activeAds = Ad::query()->displayable()->count();
+        /** @var class-string<Ad> $model */
+        $model = config('adment.models.ad', Ad::class);
+        $activeAds = $model::query()->displayable()->count();
 
         return [
             Stat::make(__('Impressions'), number_format($impressions))
