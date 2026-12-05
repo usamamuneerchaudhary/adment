@@ -234,14 +234,19 @@ class AdsManager implements ManagesAds
         )->isNotEmpty();
     }
 
-    /** Find a published, unexpired custom ad with a creative by its public key. */
+    /**
+     * Find a live custom ad with a creative by its public key.
+     *
+     * The loaded set can come from the cross-request cache, so the schedule is
+     * checked here: an ad that expired or hasn't started yet returns null.
+     */
     public function getAd(string $key): ?Ad
     {
         $this->load();
 
         $ad = $this->data->firstWhere('key', $key);
 
-        return $ad instanceof Ad && $ad->hasCreative() && ! $ad->isAdsense() ? $ad : null;
+        return $ad instanceof Ad && $ad->hasCreative() && ! $ad->isAdsense() && $ad->isDisplayable() ? $ad : null;
     }
 
     /**

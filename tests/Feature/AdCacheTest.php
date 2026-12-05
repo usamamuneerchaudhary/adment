@@ -180,3 +180,19 @@ it('flushes every scope when an ad is saved', function (): void {
     $tenant = 'a';
     expect(freshManager()->display('sidebar'))->toContain('ads/two.jpg');
 });
+
+it('stops returning an ad by key once it expires while the cache is warm', function (): void {
+    $ad = Ad::factory()->create(['expired_at' => now()->addMinutes(10)]);
+
+    expect(freshManager()->getAd($ad->key)?->id)->toBe($ad->id);
+
+    $this->travel(11)->minutes();
+
+    expect(freshManager()->getAd($ad->key))->toBeNull();
+});
+
+it('does not return a scheduled ad by key before it starts', function (): void {
+    $ad = Ad::factory()->scheduled()->create();
+
+    expect(freshManager()->getAd($ad->key))->toBeNull();
+});
