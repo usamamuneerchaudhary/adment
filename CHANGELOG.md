@@ -2,7 +2,7 @@
 
 All notable changes to `adment` are documented here.
 
-## 2.1.1 - unreleased
+## 2.1.1 - 2026-12-05
 
 ### Fixed
 - `Ads::getAd()` returned ads from the warm cache after they expired (for up to the cache TTL) and before their start date. It now only returns live ads.
