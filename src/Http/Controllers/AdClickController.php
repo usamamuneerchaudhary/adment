@@ -57,7 +57,7 @@ class AdClickController
             AdClicked::dispatch($ad, $request->headers->get('referer'), $request->userAgent());
         }
 
-        return redirect()->away($ad->url);
+        return $this->noindex(redirect()->away($ad->url));
     }
 
     /** Look up an ad by its public key. */
@@ -78,6 +78,14 @@ class AdClickController
     /** Redirect to the configured fallback path when tracking fails. */
     protected function fallback(): RedirectResponse
     {
-        return redirect(config('adment.routes.fallback_redirect', '/'));
+        return $this->noindex(redirect(config('adment.routes.fallback_redirect', '/')));
+    }
+
+    /** Keep tracking URLs out of search indexes. */
+    protected function noindex(RedirectResponse $response): RedirectResponse
+    {
+        $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+
+        return $response;
     }
 }

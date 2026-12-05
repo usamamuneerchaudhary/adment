@@ -6,7 +6,7 @@
     $videoType = static fn (?string $path): string => str_ends_with(strtolower((string) $path), '.webm') ? 'video/webm' : 'video/mp4';
 @endphp
 @if ($ad->click_url)
-    <a href="{{ $ad->click_url }}" @if ($ad->open_in_new_tab) target="_blank" @endif rel="nofollow noopener sponsored" aria-label="{{ $alt }}">
+    <a href="{{ $ad->click_url }}" @if ($ad->open_in_new_tab) target="_blank" @endif rel="nofollow noopener sponsored">
 @endif
     @if ($ad->media_type === \Usamamuneerchaudhary\Adment\Enums\AdMediaType::Video)
         <video

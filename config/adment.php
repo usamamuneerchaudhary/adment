@@ -84,6 +84,9 @@ return [
     | ads table. Schedule windows and targeting are still evaluated per request.
     | The cache is flushed automatically when an ad is saved or deleted through
     | Eloquent; call Ads::flushCache() after raw query-builder updates.
+    |
+    | Multi-tenant apps: register a scope in a service provider so each tenant
+    | gets its own entry, e.g. AdCache::scopeUsing(fn () => tenant()?->id).
     */
     'cache' => [
         'enabled' => env('ADMENT_CACHE', true),
@@ -174,6 +177,16 @@ return [
         // Requests with no User-Agent are always treated as bots when enabled.
         'filter_bots' => true,
         'bot_patterns' => TrafficFilter::DEFAULT_BOT_PATTERNS,
+
+        // Real-browser UA fragments that contain a bot pattern (e.g. "cubot" phones).
+        'not_bot_patterns' => TrafficFilter::DEFAULT_NOT_BOT_PATTERNS,
+
+        // Header holding the real visitor IP when you sit behind a CDN or load
+        // balancer that Laravel's TrustProxies isn't configured for, e.g.
+        // 'CF-Connecting-IP' on Cloudflare. Without it every visitor shares the
+        // proxy's IP and the rate limits below throw away real traffic. Only set
+        // it when your origin can't be reached except through that proxy.
+        'ip_header' => env('ADMENT_IP_HEADER'),
 
         // Max events counted per visitor IP, per ad, per minute. Extra events are
         // ignored (visitors are still redirected / get a 204). null = unlimited.

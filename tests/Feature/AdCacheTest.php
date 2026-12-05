@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Usamamuneerchaudhary\Adment\Contracts\ManagesAds;
 use Usamamuneerchaudhary\Adment\Facades\Ads;
 use Usamamuneerchaudhary\Adment\Models\Ad;
+use Usamamuneerchaudhary\Adment\Support\AdCache;
 use Usamamuneerchaudhary\Adment\Support\AdsManager;
 
 /** Count queries against the ads table while running the callback. */
@@ -103,4 +105,78 @@ it('flushes the cache on demand via the facade', function (): void {
     Ads::flushCache();
 
     expect(freshManager()->display('sidebar'))->toBe('');
+});
+
+it('caches plain attribute arrays, not serialized models', function (): void {
+    Ad::factory()->atLocation('sidebar')->create();
+
+    freshManager()->display('sidebar');
+
+    $cached = Cache::get(app(AdCache::class)->key());
+
+    expect($cached)->toBeArray()->toHaveCount(1)
+        ->and($cached[0])->toBeArray()->toHaveKey('key');
+});
+
+it('works when the application restricts cache unserialization', function (): void {
+    // Laravel 13 ships cache.serializable_classes = false: serializing stores turn
+    // any cached object into __PHP_Incomplete_Class on read.
+    config()->set('cache.stores.array.serialize', true);
+    config()->set('cache.serializable_classes', false);
+    Cache::purge('array');
+
+    Ad::factory()->atLocation('sidebar')->create(['image' => 'ads/one.jpg']);
+    freshManager()->display('sidebar');
+
+    $html = '';
+    $queries = adsQueriesDuring(function () use (&$html): void {
+        $html = freshManager()->display('sidebar');
+    });
+
+    expect($queries)->toBe(0)
+        ->and($html)->toContain('ads/one.jpg');
+});
+
+it('rebuilds a cache entry that is not a list of attribute arrays', function (): void {
+    Ad::factory()->atLocation('sidebar')->create(['image' => 'ads/one.jpg']);
+
+    // e.g. a serialized Collection written by an earlier build.
+    Cache::put(app(AdCache::class)->key(), new stdClass, 3600);
+
+    expect(freshManager()->display('sidebar'))->toContain('ads/one.jpg')
+        ->and(Cache::get(app(AdCache::class)->key()))->toBeArray();
+});
+
+it('keeps a separate cache entry per scope', function (): void {
+    $tenant = 'a';
+    AdCache::scopeUsing(function () use (&$tenant): string {
+        return $tenant;
+    });
+    Ad::factory()->atLocation('sidebar')->create();
+
+    freshManager()->display('sidebar');
+
+    $tenant = 'b';
+    expect(adsQueriesDuring(fn () => freshManager()->display('sidebar')))->toBe(1);
+
+    $tenant = 'a';
+    expect(adsQueriesDuring(fn () => freshManager()->display('sidebar')))->toBe(0);
+});
+
+it('flushes every scope when an ad is saved', function (): void {
+    $tenant = 'a';
+    AdCache::scopeUsing(function () use (&$tenant): string {
+        return $tenant;
+    });
+    $ad = Ad::factory()->atLocation('sidebar')->create(['image' => 'ads/one.jpg']);
+
+    freshManager()->display('sidebar');
+    $tenant = 'b';
+    freshManager()->display('sidebar');
+
+    // Saved while scope "b" is active; scope "a" must not keep serving the old creative.
+    $ad->update(['image' => 'ads/two.jpg']);
+
+    $tenant = 'a';
+    expect(freshManager()->display('sidebar'))->toContain('ads/two.jpg');
 });

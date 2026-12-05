@@ -117,6 +117,18 @@ Ads::flushCache();
 
 Set `ADMENT_CACHE=false` to disable, or `ADMENT_CACHE_STORE=redis` to pick a store.
 
+Ads are cached as plain attribute arrays and re-hydrated on read, so the cache works with any store and with Laravel 13's `cache.serializable_classes` hardening. No allow-list entry is needed.
+
+**Multi-tenant apps:** if your custom ad model is scoped per tenant, give each tenant its own cache entry in a service provider:
+
+```php
+use Usamamuneerchaudhary\Adment\Support\AdCache;
+
+AdCache::scopeUsing(fn () => tenant()?->getTenantKey());
+```
+
+Saving or deleting any ad flushes every tenant's entry. If tenancy is identified by middleware, add that middleware to `adment.routes.public_middleware` too, so the lazy-render and beacon endpoints resolve the right tenant.
+
 ### Lazy rendering (full-page caches & CDNs)
 
 If your pages are served from a full-page cache (Cloudflare APO, Varnish, `spatie/laravel-responsecache`, static export…), a server-rendered ad is frozen into the cached HTML — every visitor sees the same creative and targeting is lost. Lazy mode renders an empty placeholder instead and fills it per visitor from a tiny endpoint (`GET /ar?location=…`, `Cache-Control: private, no-store`) as it scrolls near the viewport:
@@ -209,7 +221,16 @@ Filtered visitors are never blocked: clicks still redirect and beacons still get
 ],
 ```
 
-Make sure your app's [trusted proxies](https://laravel.com/docs/requests#configuring-trusted-proxies) are configured so rate limits see the real visitor IP behind a CDN.
+Rate limits need the real visitor IP. Behind a CDN or load balancer, either configure your app's [trusted proxies](https://laravel.com/docs/requests#configuring-trusted-proxies), or point Adment at the CDN's client-IP header:
+
+```php
+// .env (only when your origin is reachable exclusively through the CDN)
+ADMENT_IP_HEADER=CF-Connecting-IP
+```
+
+Otherwise every visitor shares the proxy's IP, and the limits discard genuine clicks and impressions on busy pages.
+
+Some real browsers contain a bot pattern in their User-Agent (Cubot phones send `CUBOT`). Those fragments are listed in `analytics.not_bot_patterns` and are ignored before matching.
 
 CTR is `clicks / impressions × 100`. Open **Ad analytics** in the Marketing nav group for:
 

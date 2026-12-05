@@ -21,6 +21,7 @@ use Livewire\Mechanisms\DataStore;
 use Orchestra\Testbench\TestCase as Orchestra;
 use RyanChandler\BladeCaptureDirective\BladeCaptureDirectiveServiceProvider;
 use Usamamuneerchaudhary\Adment\AdmentServiceProvider;
+use Usamamuneerchaudhary\Adment\Support\AdCache;
 use Usamamuneerchaudhary\Adment\Tests\Fixtures\AdminPanelProvider;
 
 abstract class TestCase extends Orchestra
@@ -34,6 +35,14 @@ abstract class TestCase extends Orchestra
         );
 
         $this->app->instance(DataStore::class, $this->app->make(DataStore::class));
+    }
+
+    protected function tearDown(): void
+    {
+        // The cache scope resolver is static; never let it leak between tests.
+        AdCache::scopeUsing(null);
+
+        parent::tearDown();
     }
 
     protected function getPackageProviders($app): array

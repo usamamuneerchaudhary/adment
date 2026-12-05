@@ -114,3 +114,56 @@ it('acknowledges impressions for expired ads from stale cached pages without cou
 
     expect($ad->fresh()->impressions)->toBe(0);
 });
+
+it('does not mistake phones whose model name contains "bot" for crawlers', function (): void {
+    $ad = Ad::factory()->create();
+
+    $this->withHeader('User-Agent', 'Mozilla/5.0 (Linux; Android 12; CUBOT_X50) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36')
+        ->post("/ai-{$ad->randomHash()}/{$ad->key}")
+        ->assertNoContent();
+
+    expect($ad->fresh()->impressions)->toBe(1);
+});
+
+it('rate-limits by the configured client IP header behind a proxy', function (): void {
+    config()->set('adment.analytics.ip_header', 'CF-Connecting-IP');
+    config()->set('adment.analytics.rate_limits.impressions', 1);
+    $ad = Ad::factory()->create();
+
+    // Same proxy address (REMOTE_ADDR), three different visitors.
+    foreach (['203.0.113.10', '203.0.113.11', '203.0.113.12'] as $visitor) {
+        $this->withHeaders(['User-Agent' => BROWSER_UA, 'CF-Connecting-IP' => $visitor])
+            ->post("/ai-{$ad->randomHash()}/{$ad->key}");
+    }
+
+    // A repeat from the first visitor is over its limit.
+    $this->withHeaders(['User-Agent' => BROWSER_UA, 'CF-Connecting-IP' => '203.0.113.10'])
+        ->post("/ai-{$ad->randomHash()}/{$ad->key}");
+
+    expect($ad->fresh()->impressions)->toBe(3);
+});
+
+it('ignores an invalid client IP header and falls back to the request IP', function (): void {
+    config()->set('adment.analytics.ip_header', 'CF-Connecting-IP');
+    config()->set('adment.analytics.rate_limits.impressions', 1);
+    $ad = Ad::factory()->create();
+
+    foreach (['not-an-ip', 'also-not-an-ip'] as $value) {
+        $this->withHeaders(['User-Agent' => BROWSER_UA, 'CF-Connecting-IP' => $value])
+            ->post("/ai-{$ad->randomHash()}/{$ad->key}");
+    }
+
+    expect($ad->fresh()->impressions)->toBe(1);
+});
+
+it('marks click redirects and impression beacons noindex', function (): void {
+    $ad = Ad::factory()->create(['url' => 'https://example.com/landing']);
+
+    $this->withHeader('User-Agent', BROWSER_UA)
+        ->get("/ac-{$ad->randomHash()}/{$ad->key}")
+        ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+
+    $this->withHeader('User-Agent', BROWSER_UA)
+        ->post("/ai-{$ad->randomHash()}/{$ad->key}")
+        ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+});
