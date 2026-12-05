@@ -2,7 +2,20 @@
 
 All notable changes to `adment` are documented here.
 
-## 2.1 — 2026-05-12
+## 2.1.1 - unreleased
+
+### Fixed
+- `Ads::getAd()` returned ads from the warm cache after they expired (for up to the cache TTL) and before their start date. It now only returns live ads.
+- The analytics dashboard totals and chart summed `ad_daily_stats` for every ad in the table. They now only count ads the configured model can see, so a tenant-scoped custom model scopes the dashboard too.
+- "Top ads by CTR" failed on connections with a table prefix: the CTR sort used the subquery alias without the prefix that `joinSub()` adds.
+- The lazy loader injected any successful response into the slot, so a host route on the same URI, a login redirect or a maintenance page could end up inside an ad. The render endpoint now sends `X-Adment-Fragment: 1` and the loader ignores anything without it. Failed loads now dispatch `adment:empty` (with `detail.error`) so empty slots still collapse.
+- GIF creatives used `srcset` width descriptors as breakpoints, so most phones (2x and 3x screens) got the tablet GIF. GIFs now use `<picture>` with media queries, like images.
+- Lazy placeholders carry `wire:ignore`, so a Livewire re-render no longer wipes an ad that has already loaded.
+
+### Upgrading
+- If you published the views, re-publish or merge `partials/scripts`, `partials/custom-ad` and `components/display`.
+
+## 2.1 - 2026-12-05
 
 ### Added
 - **Lazy rendering** for full-page caches and CDNs: `<x-adment::display location="…" lazy />` (or `ADMENT_LAZY=true`) renders a placeholder that is filled per visitor from `GET /ar` as it nears the viewport. Dispatches `adment:loaded` / `adment:empty`; re-scans on `livewire:navigated` and Turbo.
