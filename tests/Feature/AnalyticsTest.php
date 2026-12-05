@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Filament\Facades\Filament;
+use Illuminate\Support\Facades\DB;
 
 use function Pest\Livewire\livewire;
 
@@ -84,6 +85,20 @@ it('scopes dashboard totals and the chart to ads the configured model can see', 
 
     expect(array_sum($data['datasets'][0]['data']))->toBe(111)
         ->and(array_sum($data['datasets'][1]['data']))->toBe(7);
+});
+
+it('orders top ads by the prefixed subquery alias on connections with a table prefix', function (): void {
+    DB::connection()->setTablePrefix('pre_');
+
+    try {
+        $sql = (new TopAdsByCtrWidget)->rankedQuery()->toSql();
+    } finally {
+        DB::connection()->setTablePrefix('');
+    }
+
+    expect($sql)
+        ->toContain('as "pre_adment_period"')
+        ->toContain('order by "pre_adment_period"."period_clicks" * 1.0 / "pre_adment_period"."period_impressions" desc');
 });
 
 it('renders the top ads widget', function (): void {

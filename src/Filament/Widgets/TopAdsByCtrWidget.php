@@ -9,7 +9,6 @@ use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Usamamuneerchaudhary\Adment\Models\Ad;
 use Usamamuneerchaudhary\Adment\Models\AdDailyStat;
 
@@ -60,6 +59,9 @@ class TopAdsByCtrWidget extends TableWidget
     /**
      * Ads joined with their summed stats for the selected range, ranked by period CTR.
      *
+     * The CTR sort is wrapped by the query grammar because joinSub() adds the
+     * connection's table prefix to the subquery alias.
+     *
      * @return Builder<Ad>
      */
     public function rankedQuery(): Builder
@@ -80,10 +82,14 @@ class TopAdsByCtrWidget extends TableWidget
             ->groupBy('ad_id')
             ->havingRaw('SUM(impressions) >= ?', [max(1, $minImpressions)]);
 
-        return $model::query()
+        $query = $model::query();
+        $grammar = $query->getQuery()->getGrammar();
+        $ctr = $grammar->wrap('adment_period.period_clicks').' * 1.0 / '.$grammar->wrap('adment_period.period_impressions');
+
+        return $query
             ->joinSub($totals, 'adment_period', 'adment_period.ad_id', '=', "{$adsTable}.id")
             ->select("{$adsTable}.*", 'adment_period.period_impressions', 'adment_period.period_clicks')
-            ->orderByDesc(DB::raw('adment_period.period_clicks * 1.0 / adment_period.period_impressions'))
+            ->orderByRaw($ctr.' desc')
             ->orderByDesc('adment_period.period_impressions');
     }
 
