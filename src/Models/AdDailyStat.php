@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Usamamuneerchaudhary\Adment\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -15,6 +16,8 @@ use Illuminate\Support\Carbon;
  * @property int $impressions
  * @property int $clicks
  * @property-read Ad $ad
+ *
+ * @method static Builder<static> forVisibleAds()
  */
 class AdDailyStat extends Model
 {
@@ -41,6 +44,22 @@ class AdDailyStat extends Model
         $model = config('adment.models.ad', Ad::class);
 
         return $this->belongsTo($model);
+    }
+
+    /**
+     * Limit stats to ads the configured ad model can see.
+     *
+     * Global scopes on a custom model (e.g. tenancy) then apply to the stats too,
+     * so one tenant's dashboard never sums another tenant's impressions.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeForVisibleAds(Builder $query): void
+    {
+        /** @var class-string<Ad> $model */
+        $model = config('adment.models.ad', Ad::class);
+
+        $query->whereIn('ad_id', $model::query()->select((new $model)->getQualifiedKeyName()));
     }
 
     /** Calculate click-through rate as a percentage. */

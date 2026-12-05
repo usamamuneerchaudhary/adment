@@ -7,10 +7,13 @@ use Filament\Facades\Filament;
 use function Pest\Livewire\livewire;
 
 use Usamamuneerchaudhary\Adment\Filament\Resources\AdResource\Pages\EditAd;
+use Usamamuneerchaudhary\Adment\Filament\Widgets\AdPerformanceChartWidget;
+use Usamamuneerchaudhary\Adment\Filament\Widgets\AdPerformanceStatsWidget;
 use Usamamuneerchaudhary\Adment\Filament\Widgets\AdStatsOverviewWidget;
 use Usamamuneerchaudhary\Adment\Filament\Widgets\TopAdsByCtrWidget;
 use Usamamuneerchaudhary\Adment\Models\Ad;
 use Usamamuneerchaudhary\Adment\Models\AdDailyStat;
+use Usamamuneerchaudhary\Adment\Tests\Fixtures\TenantScopedAd;
 use Usamamuneerchaudhary\Adment\Tests\Fixtures\User;
 
 function seedStat(Ad $ad, string $date, int $impressions, int $clicks): void
@@ -61,6 +64,26 @@ it('ranks top ads by CTR within the selected range, not lifetime', function (): 
     expect($rows->pluck('name')->all())->toBe(['High', 'Low'])
         ->and((int) $rows->first()->period_impressions)->toBe(200)
         ->and((int) $rows->first()->period_clicks)->toBe(10);
+});
+
+it('scopes dashboard totals and the chart to ads the configured model can see', function (): void {
+    config()->set('adment.models.ad', TenantScopedAd::class);
+
+    $mine = Ad::factory()->atLocation('tenant-a')->create();
+    $theirs = Ad::factory()->atLocation('sidebar')->create();
+    seedStat($mine, now()->toDateString(), 111, 7);
+    seedStat($theirs, now()->toDateString(), 9000, 900);
+
+    livewire(AdPerformanceStatsWidget::class)
+        ->assertOk()
+        ->assertSee('111')
+        ->assertDontSee('9,111');
+
+    $chart = new AdPerformanceChartWidget;
+    $data = (new ReflectionMethod($chart, 'getData'))->invoke($chart);
+
+    expect(array_sum($data['datasets'][0]['data']))->toBe(111)
+        ->and(array_sum($data['datasets'][1]['data']))->toBe(7);
 });
 
 it('renders the top ads widget', function (): void {

@@ -30,6 +30,7 @@ class AdPerformanceStatsWidget extends StatsOverviewWidget
         [$start, $end] = $this->dateBounds();
 
         $stats = AdDailyStat::query()
+            ->forVisibleAds()
             ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
             ->selectRaw('COALESCE(SUM(impressions), 0) as impressions, COALESCE(SUM(clicks), 0) as clicks')
             ->first();

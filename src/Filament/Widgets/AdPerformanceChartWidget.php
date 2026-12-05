@@ -39,6 +39,7 @@ class AdPerformanceChartWidget extends ChartWidget
         $start = $this->startDate ? Carbon::parse($this->startDate)->startOfDay() : now()->subDays(29)->startOfDay();
 
         $rows = AdDailyStat::query()
+            ->forVisibleAds()
             ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
             ->selectRaw('date, SUM(impressions) as impressions, SUM(clicks) as clicks')
             ->groupBy('date')
