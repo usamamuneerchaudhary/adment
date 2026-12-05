@@ -22,6 +22,7 @@ it('renders a lazy placeholder instead of the ad', function (): void {
     expect($html)
         ->toContain('data-adment-lazy="/ar?location=sidebar&amp;single=1"')
         ->toContain('class="my-4"')
+        ->toContain('wire:ignore')
         ->toContain('window.Adment')
         ->not->toContain('<picture>');
 });
