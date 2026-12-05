@@ -2,7 +2,7 @@
 
 All notable changes to `adment` are documented here.
 
-## 2.1 — unreleased
+## 2.1 — 2026-05-12
 
 ### Added
 - **Lazy rendering** for full-page caches and CDNs: `<x-adment::display location="…" lazy />` (or `ADMENT_LAZY=true`) renders a placeholder that is filled per visitor from `GET /ar` as it nears the viewport. Dispatches `adment:loaded` / `adment:empty`; re-scans on `livewire:navigated` and Turbo.
