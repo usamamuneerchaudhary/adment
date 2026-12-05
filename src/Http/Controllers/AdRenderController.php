@@ -14,7 +14,9 @@ use Usamamuneerchaudhary\Adment\Support\AdsManager;
  * Returns the HTML for a lazy placeholder: <x-adment::display location="sidebar" lazy />.
  *
  * Rendered per visitor (targeting, weighted rotation), so the response is
- * marked private/no-store and must never be shared by a CDN.
+ * marked private/no-store and must never be shared by a CDN. It also carries
+ * X-Adment-Fragment: 1, and the loader injects nothing without it, so a host
+ * route on the same URI or a login page can never end up inside an ad slot.
  */
 class AdRenderController
 {
@@ -47,6 +49,7 @@ class AdRenderController
             'Content-Type' => 'text/html; charset=UTF-8',
             'Cache-Control' => 'private, no-store, max-age=0',
             'X-Robots-Tag' => 'noindex, nofollow',
+            'X-Adment-Fragment' => '1',
         ]);
     }
 

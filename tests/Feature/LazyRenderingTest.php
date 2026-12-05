@@ -51,7 +51,8 @@ it('renders a targeted fragment from the lazy endpoint without scripts', functio
         ->assertSee('us-only.jpg')
         ->assertSee('data-adment-impression=', false)
         ->assertDontSee('<script', false)
-        ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+        ->assertHeader('X-Adment-Fragment', '1');
 
     expect($response->headers->get('Cache-Control'))->toContain('no-store')->toContain('private');
 });
@@ -77,4 +78,13 @@ it('renders adsense units in fragments without the inline push (the loader pushe
         ->assertOk()
         ->assertSee('data-ad-slot="1111111111"', false)
         ->assertDontSee('.push(', false);
+});
+
+it('marks empty fragments too, and the loader only injects marked responses', function (): void {
+    $this->get('/ar?location=sidebar')
+        ->assertOk()
+        ->assertHeader('X-Adment-Fragment', '1');
+
+    expect(Blade::render('<x-adment::display location="sidebar" lazy />'))
+        ->toContain("response.headers.get('X-Adment-Fragment') !== '1'");
 });

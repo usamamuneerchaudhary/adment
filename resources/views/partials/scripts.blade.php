@@ -72,7 +72,12 @@
                 credentials: 'omit',
                 headers: { 'Accept': 'text/html' }
             })
-                .then(function (response) { return response.ok ? response.text() : ''; })
+                .then(function (response) {
+                    if (!response.ok || response.headers.get('X-Adment-Fragment') !== '1') {
+                        throw new Error('Not an Adment fragment');
+                    }
+                    return response.text();
+                })
                 .then(function (html) {
                     if (!html || !html.trim()) {
                         el.setAttribute('data-adment-hydrated', 'empty');
@@ -87,6 +92,7 @@
                 })
                 .catch(function () {
                     el.setAttribute('data-adment-hydrated', 'error');
+                    el.dispatchEvent(new CustomEvent('adment:empty', { bubbles: true, detail: { error: true } }));
                 });
         }
 
