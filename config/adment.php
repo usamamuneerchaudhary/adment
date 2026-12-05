@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Usamamuneerchaudhary\Adment\Models\Ad;
+use Usamamuneerchaudhary\Adment\Support\TrafficFilter;
 
 return [
     /*
@@ -61,10 +62,50 @@ return [
         'enabled' => true,
         'click_prefix' => 'ac',
         'impression_prefix' => 'ai',
+        'render_prefix' => 'ar',
+
+        // Middleware for the click redirect route.
         'middleware' => ['web'],
+
+        // Middleware for the impression beacon and lazy-render endpoints. Empty by
+        // default (no session, cookies or CSRF) so they work on fully cached pages.
+        // Abuse is handled by the analytics traffic filter below.
+        'public_middleware' => [],
 
         // Where to send visitors when an ad or its URL cannot be resolved.
         'fallback_redirect' => '/',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Cross-request ad cache
+    |--------------------------------------------------------------------------
+    | Published, unexpired ads are cached so rendering a page doesn't query the
+    | ads table. Schedule windows and targeting are still evaluated per request.
+    | The cache is flushed automatically when an ad is saved or deleted through
+    | Eloquent; call Ads::flushCache() after raw query-builder updates.
+    |
+    | Multi-tenant apps: register a scope in a service provider so each tenant
+    | gets its own entry, e.g. AdCache::scopeUsing(fn () => tenant()?->id).
+    */
+    'cache' => [
+        'enabled' => env('ADMENT_CACHE', true),
+        'store' => env('ADMENT_CACHE_STORE'),
+        'key' => 'adment.ads',
+        'ttl' => 3600,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Rendering
+    |--------------------------------------------------------------------------
+    | lazy: render every <x-adment::display> as an empty placeholder that is
+    | filled per visitor from the render endpoint. Use this when pages are
+    | served from a full-page cache / CDN so rotation and targeting keep
+    | working. Can be overridden per tag with lazy / :lazy="false".
+    */
+    'rendering' => [
+        'lazy' => env('ADMENT_LAZY', false),
     ],
 
     /*
@@ -130,5 +171,34 @@ return [
     */
     'analytics' => [
         'min_impressions_for_ctr_ranking' => 100,
+
+        // Skip clicks/impressions from crawlers, headless browsers and scripted
+        // HTTP clients (matched case-insensitively against the User-Agent).
+        // Requests with no User-Agent are always treated as bots when enabled.
+        'filter_bots' => true,
+        'bot_patterns' => TrafficFilter::DEFAULT_BOT_PATTERNS,
+
+        // Real-browser UA fragments that contain a bot pattern (e.g. "cubot" phones).
+        'not_bot_patterns' => TrafficFilter::DEFAULT_NOT_BOT_PATTERNS,
+
+        // Header holding the real visitor IP when you sit behind a CDN or load
+        // balancer that Laravel's TrustProxies isn't configured for, e.g.
+        // 'CF-Connecting-IP' on Cloudflare. Without it every visitor shares the
+        // proxy's IP and the rate limits below throw away real traffic. Only set
+        // it when your origin can't be reached except through that proxy.
+        'ip_header' => env('ADMENT_IP_HEADER'),
+
+        // Max events counted per visitor IP, per ad, per minute. Extra events are
+        // ignored (visitors are still redirected / get a 204). null = unlimited.
+        'rate_limits' => [
+            'clicks' => 10,
+            'impressions' => 60,
+        ],
+
+        // Used by `php artisan adment:prune-stats` when --days is not passed.
+        'retention_days' => null,
+
+        // Show the per-ad performance panel on the Edit Ad page.
+        'show_on_edit_page' => true,
     ],
 ];

@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Usamamuneerchaudhary\Adment\Support;
 
 use Illuminate\Contracts\View\Factory as ViewFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Usamamuneerchaudhary\Adment\Contracts\ManagesAds;
+use Usamamuneerchaudhary\Adment\Enums\AdType;
 use Usamamuneerchaudhary\Adment\Events\AdsLoading;
 use Usamamuneerchaudhary\Adment\Models\Ad;
 use Usamamuneerchaudhary\Adment\Settings\AdsSettings;
@@ -22,13 +24,17 @@ class AdsManager implements ManagesAds
     /** @var array<string, string> */
     protected array $locations;
 
+    protected AdCache $cache;
+
     /** Create a new ads manager with view rendering and settings access. */
     public function __construct(
         protected ViewFactory $view,
         protected AdsSettings $settings,
         protected AdTargeting $targeting = new AdTargeting,
         protected WeightedAdSelector $weightedSelector = new WeightedAdSelector,
+        ?AdCache $cache = null,
     ) {
+        $this->cache = $cache ?? app(AdCache::class);
         $this->data = new Collection;
         /** @var array<string, string> $locations */
         $locations = (array) config('adment.locations', ['not_set' => 'Not set']);
@@ -53,22 +59,54 @@ class AdsManager implements ManagesAds
         return $this->locations + ['not_set' => __('Not set')];
     }
 
-    /** Load ads from the database into the in-memory collection. */
+    /**
+     * Load candidate ads into the in-memory collection.
+     *
+     * Only published ads that have not expired are loaded (drafts and expired
+     * ads can never be displayed). The set is cached across requests via
+     * AdCache; schedule windows and targeting are still evaluated per request.
+     */
     public function load(bool $force = false): static
     {
         if ($this->loaded && ! $force) {
             return $this;
         }
 
-        /** @var class-string<Ad> $model */
-        $model = config('adment.models.ad', Ad::class);
-
-        $this->data = $model::query()->get();
+        $this->data = $this->cache->remember(fn (): Collection => $this->queryCandidates());
         $this->loaded = true;
 
         AdsLoading::dispatch($this->data);
 
         return $this;
+    }
+
+    /** Forget the cross-request ad cache and the in-memory set. */
+    public function flushCache(): static
+    {
+        $this->cache->flush();
+        $this->data = new Collection;
+        $this->loaded = false;
+
+        return $this;
+    }
+
+    /**
+     * Query published ads that are AdSense units or have not yet expired.
+     *
+     * @return Collection<int, Ad>
+     */
+    protected function queryCandidates(): Collection
+    {
+        /** @var class-string<Ad> $model */
+        $model = config('adment.models.ad', Ad::class);
+
+        return $model::query()
+            ->published()
+            ->where(function (Builder $query): void {
+                $query->where('ads_type', AdType::GoogleAdsense)
+                    ->orWhere('expired_at', '>=', now());
+            })
+            ->get();
     }
 
     /**
@@ -102,6 +140,36 @@ class AdsManager implements ManagesAds
      */
     public function display(string $location, array $attributes = [], bool $single = true): string
     {
+        $ads = $this->resolveForLocation($location, $single);
+
+        return $ads->isEmpty() ? '' : $this->render($ads, $attributes);
+    }
+
+    /**
+     * Render the HTML fragment returned by the lazy-render endpoint.
+     *
+     * The fragment carries no wrapper attributes (those live on the placeholder)
+     * and no inline scripts, because scripts inserted via innerHTML never run;
+     * the lazy loader wires up beacons and AdSense pushes instead.
+     */
+    public function fragment(?string $location = null, ?string $key = null, bool $single = true): string
+    {
+        $ads = match (true) {
+            $key !== null && $key !== '' => $this->resolveByKey($key),
+            $location !== null && $location !== '' => $this->resolveForLocation($location, $single),
+            default => new Collection,
+        };
+
+        return $ads->isEmpty() ? '' : $this->render($ads, [], withScripts: false);
+    }
+
+    /**
+     * Pick the ads to show for a location after schedule, targeting and weighting.
+     *
+     * @return Collection<int, Ad>
+     */
+    protected function resolveForLocation(string $location, bool $single): Collection
+    {
         $this->load();
 
         $ads = $this->filterTargeted(
@@ -111,21 +179,27 @@ class AdsManager implements ManagesAds
                 ->values(),
         )->values();
 
-        if ($ads->isEmpty()) {
-            return '';
+        if ($ads->isEmpty() || ! $single) {
+            return $ads;
         }
 
-        if ($single) {
-            $selected = $this->weightedSelector->select($ads);
+        $selected = $this->weightedSelector->select($ads);
 
-            if (! $selected instanceof Ad) {
-                return '';
-            }
+        return $selected instanceof Ad ? new Collection([$selected]) : new Collection;
+    }
 
-            $ads = new Collection([$selected]);
-        }
+    /**
+     * Find a displayable, targeted ad by key.
+     *
+     * @return Collection<int, Ad>
+     */
+    protected function resolveByKey(string $key): Collection
+    {
+        $this->load();
 
-        return $this->render($ads, $attributes);
+        $ad = $this->filterTargeted($this->filterDisplayable($this->data))->firstWhere('key', $key);
+
+        return $ad instanceof Ad ? new Collection([$ad]) : new Collection;
     }
 
     /**
@@ -139,18 +213,15 @@ class AdsManager implements ManagesAds
             return null;
         }
 
-        $this->load();
+        $ads = $this->resolveByKey($key);
 
-        $ad = $this->filterTargeted($this->filterDisplayable($this->data))
-            ->firstWhere('key', $key);
-
-        if (! $ad instanceof Ad) {
+        if ($ads->isEmpty()) {
             return null;
         }
 
         $attributes['style'] ??= 'text-align: center;';
 
-        return $this->render(new Collection([$ad]), $attributes);
+        return $this->render($ads, $attributes);
     }
 
     /** Check whether a location has at least one displayable ad. */
@@ -163,7 +234,7 @@ class AdsManager implements ManagesAds
         )->isNotEmpty();
     }
 
-    /** Find an ad by public key when it has a creative. */
+    /** Find a published, unexpired custom ad with a creative by its public key. */
     public function getAd(string $key): ?Ad
     {
         $this->load();
@@ -193,13 +264,19 @@ class AdsManager implements ManagesAds
      * @param  Collection<int, Ad>  $ads
      * @param  array<string, mixed>  $attributes
      */
-    protected function render(Collection $ads, array $attributes = []): string
+    protected function render(Collection $ads, array $attributes = [], bool $withScripts = true): string
     {
+        // Package views aren't registered when Larastan analyses the package on its
+        // own, so it can't resolve the namespaced name to a view-string itself.
+        /** @var view-string $view */
+        $view = 'adment::partials.ad-display';
+
         return $this->view
-            ->make('adment::partials.ad-display', [
+            ->make($view, [
                 'ads' => $ads,
                 'attributes' => $attributes,
                 'adsenseClientId' => $this->settings->unitClientId(),
+                'withScripts' => $withScripts,
             ])
             ->render();
     }

@@ -51,3 +51,15 @@ it('validates the keys payload', function (): void {
     $this->getJson('/api/v1/ads?keys[]='.str_repeat('X', 200))
         ->assertStatus(422);
 });
+
+it('exposes media type, alt text, dimensions and adsense format', function (): void {
+    $ad = Ad::factory()->video()->create(['alt_text' => 'Promo', 'width' => 640, 'height' => 360]);
+
+    $this->getJson('/api/v1/ads?keys[]='.$ad->key)
+        ->assertOk()
+        ->assertJsonPath('data.0.media_type', 'video')
+        ->assertJsonPath('data.0.alt_text', 'Promo')
+        ->assertJsonPath('data.0.width', 640)
+        ->assertJsonPath('data.0.height', 360)
+        ->assertJsonPath('data.0.adsense_format', 'responsive');
+});

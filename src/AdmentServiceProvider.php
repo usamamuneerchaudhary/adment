@@ -8,8 +8,11 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Blade;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
+use Usamamuneerchaudhary\Adment\Console\PruneStatsCommand;
 use Usamamuneerchaudhary\Adment\Contracts\ManagesAds;
+use Usamamuneerchaudhary\Adment\Models\Ad;
 use Usamamuneerchaudhary\Adment\Settings\AdsSettings;
+use Usamamuneerchaudhary\Adment\Support\AdCache;
 use Usamamuneerchaudhary\Adment\Support\AdsManager;
 use Usamamuneerchaudhary\Adment\Support\AdTargeting;
 use Usamamuneerchaudhary\Adment\Support\WeightedAdSelector;
@@ -24,7 +27,9 @@ class AdmentServiceProvider extends PackageServiceProvider
             ->hasConfigFile()
             ->hasViews('adment')
             ->hasMigration('create_ads_table')
-            ->hasMigration('add_adment_analytics_and_targeting_columns');
+            ->hasMigration('add_adment_analytics_and_targeting_columns')
+            ->hasMigration('add_adment_2_1_columns')
+            ->hasCommand(PruneStatsCommand::class);
     }
 
     /** Bind scoped ads settings and manager services into the container. */
@@ -43,6 +48,7 @@ class AdmentServiceProvider extends PackageServiceProvider
                 $app->make(AdsSettings::class),
                 $app->make(AdTargeting::class),
                 $app->make(WeightedAdSelector::class),
+                $app->make(AdCache::class),
             );
         });
 
@@ -54,12 +60,33 @@ class AdmentServiceProvider extends PackageServiceProvider
     {
         Blade::componentNamespace('Usamamuneerchaudhary\\Adment\\View\\Components', 'adment');
 
+        $this->registerCacheInvalidation();
+
         if (config('adment.routes.enabled', true)) {
             $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
         }
 
         if (config('adment.api.enabled', false)) {
             $this->loadRoutesFrom(__DIR__.'/../routes/api.php');
+        }
+    }
+
+    /** Flush the cross-request ad cache whenever an ad is saved or deleted. */
+    protected function registerCacheInvalidation(): void
+    {
+        /** @var class-string<Ad> $model */
+        $model = config('adment.models.ad', Ad::class);
+
+        $flush = function (): void {
+            $this->app->make(AdCache::class)->flush();
+        };
+
+        $model::saved($flush);
+        $model::deleted($flush);
+
+        if ($model !== Ad::class) {
+            Ad::saved($flush);
+            Ad::deleted($flush);
         }
     }
 }

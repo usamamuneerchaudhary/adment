@@ -25,7 +25,8 @@
         "pestphp/pest-plugin-laravel": "^4.0",
         "pestphp/pest-plugin-livewire": "^4.1",
         "phpstan/phpstan-deprecation-rules": "^2.0",
-        "phpstan/phpstan-phpunit": "^2.0"
+        "phpstan/phpstan-phpunit": "^2.0",
+        "usamamuneerchaudhary/laravel-slipway": "^1.10"
     },
     "autoload": {
         "psr-4": {
@@ -39,10 +40,15 @@
         }
     },
     "scripts": {
+        "post-autoload-dump": [
+            "@php vendor/bin/testbench package:discover --ansi"
+        ],
         "analyse": "vendor/bin/phpstan analyse",
         "test": "vendor/bin/pest",
         "test-coverage": "vendor/bin/pest --coverage",
-        "format": "vendor/bin/pint"
+        "format": "vendor/bin/pint",
+        "slipway:compile": "vendor/bin/testbench slipway:compile",
+        "slipway:check": "vendor/bin/testbench slipway:check"
     },
     "config": {
         "sort-packages": true,

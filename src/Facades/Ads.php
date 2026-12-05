@@ -17,6 +17,8 @@ use Usamamuneerchaudhary\Adment\Support\AdsManager;
  * @method static bool locationHasAds(string $location)
  * @method static \Usamamuneerchaudhary\Adment\Models\Ad|null getAd(string $key)
  * @method static \Illuminate\Support\Collection<int, \Usamamuneerchaudhary\Adment\Models\Ad> getData(bool $load = false, bool $displayableOnly = false)
+ * @method static AdsManager flushCache()
+ * @method static string fragment(?string $location = null, ?string $key = null, bool $single = true)
  *
  * @see AdsManager
  */

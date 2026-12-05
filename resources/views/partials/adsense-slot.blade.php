@@ -1,6 +1,19 @@
+@php
+    $ad = $ad ?? null;
+    $withScripts = $withScripts ?? true;
+    $format = $ad?->adsense_format ?? \Usamamuneerchaudhary\Adment\Enums\AdsenseFormat::Responsive;
+
+    // Fixed-size units need both dimensions; otherwise fall back to responsive.
+    if ($format === \Usamamuneerchaudhary\Adment\Enums\AdsenseFormat::Fixed && ! ($ad?->width && $ad?->height)) {
+        $format = \Usamamuneerchaudhary\Adment\Enums\AdsenseFormat::Responsive;
+    }
+
+    $adsenseAttributes = $format->attributes($ad?->adsense_layout_key, $ad?->width, $ad?->height);
+@endphp
 <ins class="adsbygoogle"
-     style="display:block"
      data-ad-client="{{ $clientId }}"
      data-ad-slot="{{ $slotId }}"
-     data-ad-format="auto"
-     data-full-width-responsive="true"></ins>
+     @foreach ($adsenseAttributes as $name => $value) {{ $name }}="{{ $value }}" @endforeach></ins>
+@if ($withScripts)
+<script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+@endif

@@ -21,6 +21,7 @@ use Livewire\Mechanisms\DataStore;
 use Orchestra\Testbench\TestCase as Orchestra;
 use RyanChandler\BladeCaptureDirective\BladeCaptureDirectiveServiceProvider;
 use Usamamuneerchaudhary\Adment\AdmentServiceProvider;
+use Usamamuneerchaudhary\Adment\Support\AdCache;
 use Usamamuneerchaudhary\Adment\Tests\Fixtures\AdminPanelProvider;
 
 abstract class TestCase extends Orchestra
@@ -34,6 +35,14 @@ abstract class TestCase extends Orchestra
         );
 
         $this->app->instance(DataStore::class, $this->app->make(DataStore::class));
+    }
+
+    protected function tearDown(): void
+    {
+        // The cache scope resolver is static; never let it leak between tests.
+        AdCache::scopeUsing(null);
+
+        parent::tearDown();
     }
 
     protected function getPackageProviders($app): array
@@ -61,6 +70,7 @@ abstract class TestCase extends Orchestra
     {
         $app['config']->set('app.key', 'base64:'.base64_encode(random_bytes(32)));
         $app['config']->set('session.driver', 'array');
+        $app['config']->set('cache.default', 'array');
         $app['config']->set('database.default', 'testing');
         $app['config']->set('database.connections.testing', [
             'driver' => 'sqlite',
@@ -81,7 +91,9 @@ abstract class TestCase extends Orchestra
     {
         $this->loadLaravelMigrations();
 
-        $migration = include __DIR__.'/../database/migrations/create_ads_table.php.stub';
-        $migration->up();
+        // Run every published stub in order, exactly as a fresh install would.
+        foreach (['create_ads_table', 'add_adment_analytics_and_targeting_columns', 'add_adment_2_1_columns'] as $stub) {
+            (include __DIR__."/../database/migrations/{$stub}.php.stub")->up();
+        }
     }
 }
