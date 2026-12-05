@@ -266,8 +266,13 @@ class AdsManager implements ManagesAds
      */
     protected function render(Collection $ads, array $attributes = [], bool $withScripts = true): string
     {
+        // Package views aren't registered when Larastan analyses the package on its
+        // own, so it can't resolve the namespaced name to a view-string itself.
+        /** @var view-string $view */
+        $view = 'adment::partials.ad-display';
+
         return $this->view
-            ->make('adment::partials.ad-display', [
+            ->make($view, [
                 'ads' => $ads,
                 'attributes' => $attributes,
                 'adsenseClientId' => $this->settings->unitClientId(),
