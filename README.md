@@ -191,7 +191,7 @@ Custom ads support:
 | Media type | Rendered as |
 |------------|-------------|
 | Image | Responsive `<picture>` (desktop / tablet / mobile) |
-| GIF | `<img>` with `srcset` fallbacks |
+| GIF | Responsive `<picture>` (desktop / tablet / mobile) |
 | Video | `<video autoplay muted loop playsinline>` (mp4 / webm) |
 
 Upload accepted types are enforced in Filament based on the selected media type.

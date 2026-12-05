@@ -59,15 +59,21 @@ it('injects nothing when mode is none', function (): void {
         ->and(trim($foot))->toBe('');
 });
 
-it('renders gif creatives as an img tag', function (): void {
-    Ad::factory()->gif()->atLocation('sidebar')->create(['image' => 'ads/banner.gif']);
+it('renders gif creatives with per-breakpoint sources so phones get the mobile variant', function (): void {
+    Ad::factory()->gif()->atLocation('sidebar')->create([
+        'image' => 'ads/banner.gif',
+        'tablet_image' => 'ads/banner-tablet.gif',
+        'mobile_image' => 'ads/banner-mobile.gif',
+    ]);
 
     $html = Blade::render('<x-adment::display location="sidebar" />');
 
     expect($html)
+        ->toContain('<picture>')
         ->toContain('<img')
-        ->toContain('ads/banner.gif')
-        ->not->toContain('<picture>');
+        ->toMatch('#<source media="\\(max-width: 767px\\)" srcset="[^"]*ads/banner-mobile\\.gif">#')
+        ->toMatch('#<source media="\\(min-width: 768px\\)" srcset="[^"]*ads/banner-tablet\\.gif">#')
+        ->not->toContain(' 767w');
 });
 
 it('renders video creatives as a video tag', function (): void {

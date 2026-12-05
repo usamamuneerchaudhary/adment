@@ -27,20 +27,12 @@
             <source src="{{ $ad->image_url }}" type="{{ $videoType($ad->image) }}">
         </video>
     @elseif ($ad->media_type === \Usamamuneerchaudhary\Adment\Enums\AdMediaType::Gif)
-        <img
-            src="{{ $ad->image_url }}"
-            srcset="{{ collect([
-                $ad->mobile_image_url ? $ad->mobile_image_url.' 767w' : null,
-                $ad->tablet_image_url ? $ad->tablet_image_url.' 1199w' : null,
-                $ad->image_url ? $ad->image_url.' 1200w' : null,
-            ])->filter()->implode(', ') }}"
-            sizes="(max-width: 767px) 100vw, (max-width: 1199px) 100vw, 1200px"
-            alt="{{ $alt }}"
-            {!! $sizeAttributes !!}
-            loading="lazy"
-            decoding="async"
-            style="max-width: 100%; height: auto; display: block;"
-        >
+        <picture>
+            <source media="(min-width: 1200px)" srcset="{{ $ad->image_url }}">
+            <source media="(min-width: 768px)" srcset="{{ $ad->tablet_image_url }}">
+            <source media="(max-width: 767px)" srcset="{{ $ad->mobile_image_url }}">
+            <img src="{{ $ad->image_url }}" alt="{{ $alt }}" {!! $sizeAttributes !!} loading="lazy" decoding="async" style="max-width: 100%; height: auto; display: block;">
+        </picture>
     @else
         <picture>
             <source media="(min-width: 1200px)" srcset="{{ $ad->image_url }}">
