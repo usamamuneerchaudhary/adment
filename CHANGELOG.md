@@ -2,6 +2,11 @@
 
 All notable changes to `adment` are documented here.
 
+## 2.1.2 - unreleased
+
+### Changed
+- The Composer download no longer includes tests, CI config or screenshots. It is about 175 KB instead of about 1.8 MB.
+
 ## 2.1.1 - 2026-12-05
 
 ### Fixed
