@@ -13,8 +13,10 @@ use Usamamuneerchaudhary\Adment\Filament\Pages\ManageAdsSettings;
 use Usamamuneerchaudhary\Adment\Filament\Resources\AdResource\Pages\CreateAd;
 use Usamamuneerchaudhary\Adment\Filament\Resources\AdResource\Pages\EditAd;
 use Usamamuneerchaudhary\Adment\Filament\Resources\AdResource\Pages\ListAds;
+use Usamamuneerchaudhary\Adment\Filament\Widgets\AdStatsOverviewWidget;
 use Usamamuneerchaudhary\Adment\Models\Ad;
 use Usamamuneerchaudhary\Adment\Settings\AdsSettings;
+use Usamamuneerchaudhary\Adment\Tests\Fixtures\SponsorBanner;
 use Usamamuneerchaudhary\Adment\Tests\Fixtures\User;
 
 beforeEach(function (): void {
@@ -154,4 +156,15 @@ it('rejects a tampered auto ads snippet', function (): void {
         ])
         ->call('save')
         ->assertHasFormErrors(['auto_ads_snippet']);
+});
+
+it('shows the performance panel for a custom model whose class is not named Ad', function (): void {
+    config()->set('adment.models.ad', SponsorBanner::class);
+
+    $banner = SponsorBanner::query()->findOrFail(Ad::factory()->create()->id);
+    $banner->recordImpression();
+
+    livewire(AdStatsOverviewWidget::class, ['record' => $banner])->assertOk();
+
+    expect($banner->dailyStats()->sum('impressions'))->toEqual(1);
 });

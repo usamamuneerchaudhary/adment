@@ -120,10 +120,13 @@ class Ad extends Model
 
     /**
      * @return HasMany<AdDailyStat, $this>
+     * Daily stats for this ad. The foreign key is explicit because Eloquent would
+     * otherwise derive it from the class name of a custom model.
+     *
      */
     public function dailyStats(): HasMany
     {
-        return $this->hasMany(AdDailyStat::class);
+        return $this->hasMany(AdDailyStat::class, 'ad_id');
     }
 
     /*
