@@ -245,6 +245,7 @@ class AdResource extends Resource
                         ->acceptedFileTypes(fn (Get $get): array => self::acceptedFileTypes($get('media_type')))
                         ->disk(config('adment.media.disk', 'public'))
                         ->directory(config('adment.media.directory', 'ads'))
+                        ->visibility('public')
                         ->imageEditor(fn (Get $get): bool => self::isMediaType($get('media_type'), AdMediaType::Image)),
 
                     FileUpload::make('tablet_image')
@@ -256,7 +257,8 @@ class AdResource extends Resource
                         ->helperText(__('Falls back to the default creative when empty.'))
                         ->acceptedFileTypes(fn (Get $get): array => self::acceptedFileTypes($get('media_type')))
                         ->disk(config('adment.media.disk', 'public'))
-                        ->directory(config('adment.media.directory', 'ads')),
+                        ->directory(config('adment.media.directory', 'ads'))
+                        ->visibility('public'),
 
                     FileUpload::make('mobile_image')
                         ->label(fn (Get $get): string => match (true) {
@@ -267,7 +269,8 @@ class AdResource extends Resource
                         ->helperText(__('Falls back to tablet, then default creative.'))
                         ->acceptedFileTypes(fn (Get $get): array => self::acceptedFileTypes($get('media_type')))
                         ->disk(config('adment.media.disk', 'public'))
-                        ->directory(config('adment.media.directory', 'ads')),
+                        ->directory(config('adment.media.directory', 'ads'))
+                        ->visibility('public'),
                 ]),
         ]);
     }

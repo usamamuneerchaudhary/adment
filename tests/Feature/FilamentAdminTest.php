@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Filament\Facades\Filament;
+use Filament\Forms\Components\FileUpload;
 
 use function Pest\Livewire\livewire;
 
@@ -168,3 +169,12 @@ it('shows the performance panel for a custom model whose class is not named Ad',
 
     expect($banner->dailyStats()->sum('impressions'))->toEqual(1);
 });
+
+it('stores creatives with public visibility on any disk', function (string $field): void {
+    config()->set('adment.media.disk', 's3');
+
+    livewire(CreateAd::class)->assertFormFieldExists(
+        $field,
+        fn (FileUpload $upload): bool => $upload->getVisibility() === 'public',
+    );
+})->with(['image', 'tablet_image', 'mobile_image']);
