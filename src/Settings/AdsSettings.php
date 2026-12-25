@@ -7,6 +7,7 @@ namespace Usamamuneerchaudhary\Adment\Settings;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Database\ConnectionInterface;
 use Usamamuneerchaudhary\Adment\Enums\AdsenseMode;
+use Usamamuneerchaudhary\Adment\Rules\ValidAdsenseAutoSnippet;
 
 class AdsSettings
 {
@@ -30,12 +31,18 @@ class AdsSettings
         return AdsenseMode::tryFrom((string) $this->get(self::KEY_MODE)) ?? AdsenseMode::None;
     }
 
-    /** Return the Auto Ads script snippet when configured. */
+    /**
+     * Return the Auto Ads script snippet when configured.
+     *
+     * The snippet is printed unescaped, so it is validated on read as well: one
+     * saved before the rule was tightened, or written to the table directly,
+     * returns null.
+     */
     public function autoAdsSnippet(): ?string
     {
         $value = $this->get(self::KEY_AUTO_SNIPPET);
 
-        return is_string($value) && $value !== '' ? $value : null;
+        return is_string($value) && ValidAdsenseAutoSnippet::passes($value) ? $value : null;
     }
 
     /** Return the AdSense publisher client ID when configured. */

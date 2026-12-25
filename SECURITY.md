@@ -27,6 +27,7 @@ These areas are worth the closest look:
   limited by bot filtering and per-IP, per-ad rate limits, and render responses
   are `private, no-store`.
 - **AdSense snippets.** The Auto Ads snippet entered in the admin is printed
-  into every page, so it is checked by `ValidAdsenseAutoSnippet` before saving.
+  into every page, so it is checked by `ValidAdsenseAutoSnippet` before saving
+  and again before it is printed.
 - **Admin output.** Ad names and alt text are escaped. Only the validated Auto
   Ads snippet is printed unescaped.

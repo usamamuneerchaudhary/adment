@@ -270,7 +270,7 @@ Configure in **Ads settings** in the panel (mode: Disabled / Auto Ads / Ad units
 </body>
 ```
 
-- **Auto Ads:** paste the exact snippet from AdSense. It's validated hard: a single empty async `<script>` from `pagead2.googlesyndication.com` with a `ca-pub-{16 digits}` client — inline JS, `eval`, `document.write`, and data URLs are rejected.
+- **Auto Ads:** paste the exact snippet from AdSense. It's validated hard: a single empty async `<script>` from `pagead2.googlesyndication.com` with a `ca-pub-{16 digits}` client. Inline JS, event handler attributes, a second `src` and any other host are rejected. It is checked again before it is printed.
 - **Ad units:** set your `ca-pub-…` client ID, then create ads of type *Google AdSense unit* with a slot ID and a **unit format**. Each unit renders as `<ins class="adsbygoogle">` followed by its own `push()`, so any number of units per page fill correctly. Units never expire. Impressions for AdSense units are not tracked by Adment (AdSense handles its own metrics).
 
 | Unit format | Renders as |
