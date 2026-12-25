@@ -9,6 +9,7 @@ use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Livewire\Attributes\Reactive;
 use Usamamuneerchaudhary\Adment\Models\Ad;
 use Usamamuneerchaudhary\Adment\Models\AdDailyStat;
 
@@ -18,8 +19,10 @@ class TopAdsByCtrWidget extends TableWidget
 
     protected int|string|array $columnSpan = 'full';
 
+    #[Reactive]
     public ?string $startDate = null;
 
+    #[Reactive]
     public ?string $endDate = null;
 
     public function table(Table $table): Table

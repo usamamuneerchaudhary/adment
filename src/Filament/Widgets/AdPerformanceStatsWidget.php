@@ -7,6 +7,7 @@ namespace Usamamuneerchaudhary\Adment\Filament\Widgets;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Carbon;
+use Livewire\Attributes\Reactive;
 use Usamamuneerchaudhary\Adment\Models\Ad;
 use Usamamuneerchaudhary\Adment\Models\AdDailyStat;
 
@@ -20,8 +21,10 @@ class AdPerformanceStatsWidget extends StatsOverviewWidget
 
     protected int|array|null $columns = 4;
 
+    #[Reactive]
     public ?string $startDate = null;
 
+    #[Reactive]
     public ?string $endDate = null;
 
     /** @return array<Stat> */

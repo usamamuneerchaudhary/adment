@@ -6,6 +6,7 @@ namespace Usamamuneerchaudhary\Adment\Filament\Widgets;
 
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Carbon;
+use Livewire\Attributes\Reactive;
 use Usamamuneerchaudhary\Adment\Models\AdDailyStat;
 
 class AdPerformanceChartWidget extends ChartWidget
@@ -18,8 +19,10 @@ class AdPerformanceChartWidget extends ChartWidget
 
     protected ?string $heading = null;
 
+    #[Reactive]
     public ?string $startDate = null;
 
+    #[Reactive]
     public ?string $endDate = null;
 
     public function getHeading(): ?string

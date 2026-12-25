@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 
 use function Pest\Livewire\livewire;
 
+use Usamamuneerchaudhary\Adment\Filament\Pages\AdAnalyticsDashboard;
 use Usamamuneerchaudhary\Adment\Filament\Resources\AdResource\Pages\EditAd;
 use Usamamuneerchaudhary\Adment\Filament\Widgets\AdPerformanceChartWidget;
 use Usamamuneerchaudhary\Adment\Filament\Widgets\AdPerformanceStatsWidget;
@@ -178,4 +179,10 @@ it('uses the configured retention and refuses to run without one', function (): 
     $this->artisan('adment:prune-stats')->assertSuccessful();
 
     expect(AdDailyStat::query()->count())->toBe(0);
+});
+
+it('passes the dashboard date range to every widget as reactive props', function (): void {
+    $html = html_entity_decode(livewire(AdAnalyticsDashboard::class)->html());
+
+    expect(substr_count($html, '"props":["startDate","endDate"]'))->toBe(3);
 });
