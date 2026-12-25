@@ -8,6 +8,7 @@ use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Livewire\Attributes\Locked;
 use Usamamuneerchaudhary\Adment\Models\Ad;
 
 /**
@@ -26,6 +27,7 @@ class AdStatsOverviewWidget extends StatsOverviewWidget
     public ?Model $record = null;
 
     /** Number of days covered by the trend stats and sparklines. */
+    #[Locked]
     public int $days = 30;
 
     /** @return array<Stat> */
