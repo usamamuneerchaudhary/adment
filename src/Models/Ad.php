@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Usamamuneerchaudhary\Adment\Database\Factories\AdFactory;
@@ -119,10 +120,10 @@ class Ad extends Model
     */
 
     /**
-     * @return HasMany<AdDailyStat, $this>
      * Daily stats for this ad. The foreign key is explicit because Eloquent would
      * otherwise derive it from the class name of a custom model.
      *
+     * @return HasMany<AdDailyStat, $this>
      */
     public function dailyStats(): HasMany
     {
@@ -297,6 +298,9 @@ class Ad extends Model
     /**
      * Build the obfuscated click-tracking URL for this ad.
      *
+     * Falls back to the destination itself, when it is an http(s) URL, if the
+     * tracking routes are disabled.
+     *
      * @return Attribute<covariant string|null, never>
      */
     protected function clickUrl(): Attribute
@@ -304,6 +308,10 @@ class Ad extends Model
         return Attribute::get(function (mixed $value, array $attributes): ?string {
             if (! $this->url) {
                 return null;
+            }
+
+            if (! Route::has('adment.click')) {
+                return Str::startsWith($this->url, ['http://', 'https://']) ? $this->url : null;
             }
 
             return route('adment.click', [
@@ -314,14 +322,15 @@ class Ad extends Model
     }
 
     /**
-     * Build the obfuscated impression-tracking URL for this ad.
+     * Build the obfuscated impression-tracking URL for this ad, or null when it
+     * is not tracked or the tracking routes are disabled.
      *
      * @return Attribute<covariant string|null, never>
      */
     protected function impressionUrl(): Attribute
     {
         return Attribute::get(function (mixed $value, array $attributes): ?string {
-            if ($this->isAdsense() || ! $this->hasCreative()) {
+            if ($this->isAdsense() || ! $this->hasCreative() || ! Route::has('adment.impression')) {
                 return null;
             }
 

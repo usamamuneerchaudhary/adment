@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\Blade;
 use Usamamuneerchaudhary\Adment\Enums\AdsenseMode;
 use Usamamuneerchaudhary\Adment\Models\Ad;
@@ -85,4 +86,23 @@ it('renders video creatives as a video tag', function (): void {
         ->toContain('<video')
         ->toContain('ads/banner.mp4')
         ->not->toContain('<picture>');
+});
+
+it('renders ads with a direct link and no beacon when the tracking routes are disabled', function (): void {
+    app('router')->setRoutes(new RouteCollection);
+    Ad::factory()->atLocation('sidebar')->create(['image' => 'ads/banner.jpg', 'url' => 'https://example.com/landing']);
+
+    $html = Blade::render('<x-adment::display location="sidebar" />');
+
+    expect($html)
+        ->toContain('ads/banner.jpg')
+        ->toContain('href="https://example.com/landing"')
+        ->not->toContain('data-adment-impression="');
+});
+
+it('never links to an unsafe destination when the tracking routes are disabled', function (): void {
+    app('router')->setRoutes(new RouteCollection);
+    $ad = Ad::factory()->create(['url' => 'javascript:alert(1)']);
+
+    expect($ad->click_url)->toBeNull();
 });
