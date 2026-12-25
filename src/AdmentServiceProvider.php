@@ -71,14 +71,19 @@ class AdmentServiceProvider extends PackageServiceProvider
         }
     }
 
-    /** Flush the cross-request ad cache whenever an ad is saved or deleted. */
+    /**
+     * Flush the cross-request ad cache whenever an ad is saved or deleted.
+     *
+     * Inside a transaction the flush waits for the commit. Flushing earlier would
+     * let another request cache the old row again before the change is visible.
+     */
     protected function registerCacheInvalidation(): void
     {
         /** @var class-string<Ad> $model */
         $model = config('adment.models.ad', Ad::class);
 
-        $flush = function (): void {
-            $this->app->make(AdCache::class)->flush();
+        $flush = static function (Ad $ad): void {
+            $ad->getConnection()->afterCommit(static fn () => app(AdCache::class)->flush());
         };
 
         $model::saved($flush);

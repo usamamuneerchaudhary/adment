@@ -196,3 +196,17 @@ it('does not return a scheduled ad by key before it starts', function (): void {
 
     expect(freshManager()->getAd($ad->key))->toBeNull();
 });
+
+it('flushes only after the surrounding transaction commits', function (): void {
+    $ad = Ad::factory()->create();
+    $keyBefore = app(AdCache::class)->key();
+
+    $keyDuring = DB::transaction(function () use ($ad): string {
+        $ad->update(['name' => 'Renamed']);
+
+        return app(AdCache::class)->key();
+    });
+
+    expect($keyDuring)->toBe($keyBefore)
+        ->and(app(AdCache::class)->key())->not->toBe($keyBefore);
+});
