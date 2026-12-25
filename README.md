@@ -179,10 +179,12 @@ When an ad has country targeting and the country cannot be resolved, the ad is *
 ```php
 // config/adment.php
 'targeting' => [
-    'country_resolver' => fn (\Illuminate\Http\Request $request): ?string => /* ... */,
+    'country_resolver' => [\App\Support\CountryResolver::class, 'resolve'],
     'unknown_country_behavior' => 'exclude_restricted',
 ],
 ```
+
+`resolve` is a public static method that takes the `Illuminate\Http\Request` and returns an ISO code or `null`. Don't use a closure here: `php artisan config:cache` can't serialize it.
 
 ## Media types
 
