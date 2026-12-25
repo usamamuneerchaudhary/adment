@@ -40,6 +40,12 @@ class TrafficFilter
         'cubot',
     ];
 
+    /** @var array<string, int> */
+    public const array DEFAULT_RATE_LIMITS = [
+        self::CLICK => 10,
+        self::IMPRESSION => 60,
+    ];
+
     public function __construct(protected RateLimiter $limiter) {}
 
     /** Determine whether this event should be recorded for the ad. */
@@ -87,10 +93,21 @@ class TrafficFilter
         return false;
     }
 
-    /** Allow at most N events of a type per visitor IP, per ad, per minute. */
+    /**
+     * Allow at most N events of a type per visitor IP, per ad, per minute.
+     *
+     * A limit of null means unlimited. A limit missing from the config, as in one
+     * published before 2.1, uses the default.
+     */
     public function withinRateLimit(Request $request, Ad $ad, string $type): bool
     {
-        $max = config("adment.analytics.rate_limits.{$type}");
+        $limits = config('adment.analytics.rate_limits', self::DEFAULT_RATE_LIMITS);
+
+        if (! is_array($limits)) {
+            return true;
+        }
+
+        $max = array_key_exists($type, $limits) ? $limits[$type] : (self::DEFAULT_RATE_LIMITS[$type] ?? null);
 
         if ($max === null || $max === false) {
             return true;

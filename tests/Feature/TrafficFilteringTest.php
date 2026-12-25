@@ -167,3 +167,25 @@ it('marks click redirects and impression beacons noindex', function (): void {
         ->post("/ai-{$ad->randomHash()}/{$ad->key}")
         ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
 });
+
+it('applies the default rate limits when a published config predates them', function (): void {
+    config()->set('adment.analytics', ['min_impressions_for_ctr_ranking' => 100]);
+    $ad = Ad::factory()->create(['url' => 'https://example.com/landing']);
+
+    foreach (range(1, 12) as $attempt) {
+        $this->withHeader('User-Agent', BROWSER_UA)->get("/ac-{$ad->randomHash()}/{$ad->key}")->assertRedirect();
+    }
+
+    expect($ad->fresh()->clicked)->toBe(10);
+});
+
+it('stays unlimited when the whole rate limit block is null', function (): void {
+    config()->set('adment.analytics.rate_limits', null);
+    $ad = Ad::factory()->create(['url' => 'https://example.com/landing']);
+
+    foreach (range(1, 12) as $attempt) {
+        $this->withHeader('User-Agent', BROWSER_UA)->get("/ac-{$ad->randomHash()}/{$ad->key}")->assertRedirect();
+    }
+
+    expect($ad->fresh()->clicked)->toBe(12);
+});
