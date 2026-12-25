@@ -2,10 +2,26 @@
 
 All notable changes to `adment` are documented here.
 
-## 2.1.2 - unreleased
+## 2.1.2 - 2026-12-25
+
+### Security
+- The Auto Ads snippet validator could be bypassed, so anyone able to open the Ads settings page could run JavaScript on every public page that uses `<x-adment::adsense-head />`. It accepted event handler attributes such as `onload`, a second `src`, a valid URL placed in `data-src`, and a backslash in the URL host. The tag is now parsed against an allow-list of attributes, and a stored snippet that fails the check is no longer printed.
+
+### Fixed
+- The date range on the Ad analytics page did nothing: the widgets kept showing the last 30 days. They now follow the selected range.
+- The edit page failed with an unknown column error when `adment.models.ad` pointed at a class not named `Ad`, because the stats relation took its foreign key from the class name.
+- Creatives uploaded to a disk other than `public` (e.g. S3) were stored as private, so visitors could not load them. Uploads now ask for public visibility.
+- Pages with a custom ad failed when `adment.routes.enabled` was `false`. Ads now link straight to their destination and send no impression beacon in that case.
+- Click and impression rate limits were off for apps whose published config predates 2.1. Missing limits now use the defaults (10 and 60); `null` still means unlimited.
+- Saving an ad inside a database transaction flushed the ad cache before the commit, so another request could cache the old version for up to an hour. The flush now waits for the commit.
 
 ### Changed
+- CI also tests PHP 8.5.
 - The Composer download no longer includes tests, CI config or screenshots. It is about 175 KB instead of about 1.8 MB.
+
+### Upgrading
+- Open Ads settings and check the Auto Ads snippet. If the field is empty, the stored one failed the new check: paste the snippet from AdSense again.
+- Creatives already uploaded to S3 keep their private visibility. Upload them again, or make the objects public.
 
 ## 2.1.1 - 2026-12-05
 
