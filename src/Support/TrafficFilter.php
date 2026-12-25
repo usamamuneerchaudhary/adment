@@ -119,7 +119,7 @@ class TrafficFilter
             return false;
         }
 
-        $this->limiter->hit($key, 60);
+        $this->limiter->increment($key, 60);
 
         return true;
     }
